@@ -12,7 +12,7 @@ The green LIVE indicator requires displayed video frames. SD-card status comes f
 
 ## Use the monitor
 
-The SD card status and free space appear above the preview. Tap the picture to enter or leave full screen. Record starts and stops an SD-card recording. When overlays are visible, the elapsed timer occupies the top-right corner during a take. A leading ~ means the camera omitted its elapsed time and the app is timing from its first observation.
+The SD card status and free space appear above the preview. Tap the picture to enter or leave full screen. Record starts and stops an SD-card recording. When overlays are visible, the elapsed timer occupies the top-right corner during a take. A leading ~ means the camera omitted its elapsed time and the app is timing from its first observation. A red border frames the preview while the camera confirms a recording. Turn it off under **Settings → Preview overlays**.
 
 The stereo meters on the left show −60 to 0 dBFS. A white line holds the highest reading on each channel for two seconds. **… → Show overlays** hides or shows the preview badges, expand icon, and meters. **Audio → Show audio meters** sets whether meters appear when overlays are on. The app remembers both preferences.
 
@@ -27,6 +27,8 @@ Use the **Play Last Take** playback icon to the right of Record to open the newe
 ## Settings
 
 Open **… → Settings** for connection tests, preview quality, headphone monitoring, display sleep, confirmed recording haptics, a low-space warning, and LIVE and timer overlays. The connection test reports camera control, displayed frames, and SD-card state independently. Camera info includes firmware and a copyable diagnostic summary. App signing details are under About.
+
+Under **Camera tally light**, **Red while recording** lights the camera’s front LED red once the camera confirms an SD recording. **Green while connected** shows green while POV Monitor is on screen and connected. Green switches off when you leave the app, including from the app switcher. Red stays on while the camera keeps recording. The app sets the LED only while it is open and connected. These options put the camera’s tally in Manual mode, which replaces NDI tally. The camera’s own Recorder tally mode does not light the LED on POVZoom firmware 2.0.
 
 **Streaming** lists the camera’s RTSP endpoints with copy buttons. Tap **RTSP Main** to edit the encoder shared by SD recordings and Full detail preview. Tap **RTSP Sub** for the Fast preview encoder. The camera’s output and NDI mode determine the available resolutions, frame rates, codecs and bitrates.
 

@@ -304,6 +304,157 @@ final class RecorderTests: XCTestCase {
         XCTAssertEqual(commands, ["set_srt_local_info", "publish"])
     }
 
+    /// A camera with the POVZoom's tally record. It changes only through the two commands its
+    /// web interface sends. `recording` sets the SD task state the camera reports.
+    private final class TallyCamera {
+        var tally: CameraFields = ["switch": 0, "mode_id": 4, "color_id": 2,
+                                   "mode_list": ["AUTO", "MANUAL", "Tally", "Game", "Recoder"],
+                                   "color_list": ["OFF", "RED", "GREEN", "BLUE"]]
+        var recording = false
+        var applies = true
+        var commands: [String] = []
+        private func manual(_ color: Int) -> Bool {
+            tally["switch"] as? Int == 1 && tally["mode_id"] as? Int == 1 && tally["color_id"] as? Int == color
+        }
+        var isDark: Bool { manual(0) }
+        var isRed: Bool { manual(1) }
+        var isGreen: Bool { manual(2) }
+
+        func reply(_ request: URLRequest, body: CameraFields) throws -> String {
+            if request.url?.path == "/record" {
+                let n = recording ? 1 : 0
+                return #"{"status":"00000","data":[{"index":"sdcard_0","status":\#(n),"enable":\#(n)}]}"#
+            }
+            XCTAssertEqual(request.url?.path, "/system")
+            XCTAssertEqual(body["group"] as? String, "tally_led")
+            let opt = try XCTUnwrap(body["opt"] as? String)
+            commands.append(opt)
+            switch opt {
+            case "get_tally_led_info":
+                let reply: CameraFields = ["status": "00000", "rsp": "succeed", "data": tally]
+                return String(decoding: try JSONSerialization.data(withJSONObject: reply), as: UTF8.self)
+            case "set_tally_led_switch":
+                let data = try XCTUnwrap(body["data"] as? CameraFields)
+                if applies { tally["switch"] = try XCTUnwrap(data["switch"] as? Int) }
+            case "set_tally_led_info":
+                let data = try XCTUnwrap(body["data"] as? CameraFields)
+                XCTAssertEqual(data["color_list"] as? [String], ["OFF", "RED", "GREEN", "BLUE"])
+                if applies { tally = data }
+            default:
+                XCTFail("Unexpected tally command \(opt)")
+            }
+            return #"{"status":"00000","rsp":"succeed"}"#
+        }
+    }
+
+    private func session(for camera: TallyCamera) -> URLSession {
+        stub { request in try camera.reply(request, body: Self.body(request)) }
+    }
+
+    func testRecordingTallyUsesManualRedAndOff() async throws {
+        let camera = TallyCamera()
+        let api = CameraAPI(host: "camera.test", session: session(for: camera))
+        let before = try await api.tallyLight()
+        XCTAssertTrue(before.supports(.red) && before.supports(.green))
+        XCTAssertFalse(before.shows(.red) || before.shows(.off))
+
+        let lit = try await api.setTally(.red)
+        XCTAssertTrue(lit.shows(.red))
+        XCTAssertTrue(camera.isRed)
+        XCTAssertEqual(camera.commands, ["get_tally_led_info", "get_tally_led_info", "set_tally_led_switch",
+                                         "set_tally_led_info", "get_tally_led_info"])
+
+        camera.commands = []
+        try await api.setTally(.off)
+        XCTAssertTrue(camera.isDark)
+        XCTAssertEqual(camera.commands, ["get_tally_led_info", "set_tally_led_info", "get_tally_led_info"])
+
+        // Already showing the requested state: read only.
+        camera.commands = []
+        try await api.setTally(.off)
+        XCTAssertEqual(camera.commands, ["get_tally_led_info"])
+    }
+
+    func testIgnoredTallyChangeIsReported() async throws {
+        let camera = TallyCamera()
+        camera.applies = false
+        do {
+            try await CameraAPI(host: "camera.test", session: session(for: camera)).setTally(.red)
+            XCTFail("An ignored tally write should not succeed")
+        } catch let error as CameraSettingError {
+            XCTAssertEqual(error.message, "The camera didn't apply the tally light change.")
+        }
+    }
+
+    private func waitFor(_ condition: () -> Bool) async throws {
+        for _ in 0..<60 where !condition() { try await Task.sleep(for: .milliseconds(100)) }
+    }
+
+    func testRedTallyFollowsConfirmedRecordingOnlyWhenEnabled() async throws {
+        let camera = TallyCamera()
+        let recorder = Recorder(session: session(for: camera))
+        let polling = Task { await recorder.monitor("camera.test") }
+        defer { polling.cancel() }
+
+        // Off by default: the camera's tally setting is left alone.
+        try await waitFor { recorder.card != nil }
+        camera.recording = true
+        try await waitFor { recorder.card?.isActive == true }
+        XCTAssertFalse(camera.commands.contains { $0.hasPrefix("set_") })
+
+        recorder.setTallyOptions(redWhileRecording: true, greenWhileConnected: false)
+        try await waitFor { camera.isRed }
+        XCTAssertTrue(camera.isRed)
+
+        camera.recording = false
+        try await waitFor { camera.isDark }
+        XCTAssertTrue(camera.isDark)
+
+        camera.recording = true
+        try await waitFor { camera.isRed }
+        XCTAssertTrue(camera.isRed)
+        // A recording continues without the app, so leaving the app keeps red on.
+        await recorder.setForeground(false)
+        XCTAssertTrue(camera.isRed)
+        // Switching the option off mid-take leaves the LED dark rather than stuck red.
+        recorder.setTallyOptions(redWhileRecording: false, greenWhileConnected: false)
+        try await waitFor { camera.isDark }
+        XCTAssertTrue(camera.isDark)
+        XCTAssertNil(recorder.tallyNotice)
+    }
+
+    func testGreenTallyShowsConnectionAndSwitchesOffWhenLeaving() async throws {
+        let camera = TallyCamera()
+        let recorder = Recorder(session: session(for: camera))
+        recorder.setTallyOptions(redWhileRecording: true, greenWhileConnected: true)
+        let polling = Task { await recorder.monitor("camera.test") }
+        defer { polling.cancel() }
+
+        try await waitFor { camera.isGreen }
+        XCTAssertTrue(camera.isGreen)
+        camera.recording = true
+        try await waitFor { camera.isRed }
+        XCTAssertTrue(camera.isRed)
+        camera.recording = false
+        try await waitFor { camera.isGreen }
+        XCTAssertTrue(camera.isGreen)
+
+        // Leaving the app (including the app switcher) switches green off, and polling keeps it off.
+        await recorder.setForeground(false)
+        XCTAssertTrue(camera.isDark)
+        try await Task.sleep(for: .seconds(2))
+        XCTAssertTrue(camera.isDark)
+        await recorder.setForeground(true)
+        try await waitFor { camera.isGreen }
+        XCTAssertTrue(camera.isGreen)
+
+        // Green alone stays green during a take.
+        recorder.setTallyOptions(redWhileRecording: false, greenWhileConnected: true)
+        camera.recording = true
+        try await waitFor { camera.isGreen }
+        XCTAssertTrue(camera.isGreen)
+    }
+
     func testLANAndPreviewAddresses() throws {
         var lan = CameraLAN(ip: "10.0.0.45", subnetmask: "255.255.255.0", gateway: "10.0.0.1", dns1: "", dns2: "", ip_dhcp_switch: 0)
         XCTAssertTrue(lan.valid)

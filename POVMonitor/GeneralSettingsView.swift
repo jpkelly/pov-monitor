@@ -14,6 +14,10 @@ struct GeneralSettingsView: View {
     @AppStorage("showElapsedTimer") private var elapsed = true
     @AppStorage("recordHaptics") private var haptics = false
     @AppStorage("lowSpaceMinutes") private var lowSpace = 0
+    @AppStorage("showTallyBorder") private var tallyBorder = true
+    @AppStorage("tallyWhileRecording") private var tallyRed = false
+    @AppStorage("tallyWhileConnected") private var tallyGreen = false
+    @State private var tally: TallyLight?
     @State private var identity: CameraIdentity?
     @State private var identityError: String?
     @State private var controls: String?
@@ -58,6 +62,19 @@ struct GeneralSettingsView: View {
                     if recorder.card?.canStop == true { Text("Stop recording to restart the camera.").font(.footnote) }
                     if let restartMessage { Text(restartMessage).font(.footnote) }
                 }
+                if tally?.supports(.red) == true || tally?.supports(.green) == true || tallyRed || tallyGreen {
+                    Section {
+                        if tally?.supports(.red) != false || tallyRed {
+                            Toggle("Red while recording", isOn: $tallyRed)
+                        }
+                        if tally?.supports(.green) != false || tallyGreen {
+                            Toggle("Green while connected", isOn: $tallyGreen)
+                        }
+                        if tallyRed || tallyGreen, let notice = recorder.tallyNotice { Text(notice).font(.footnote) }
+                    } header: { Text("Camera tally light") } footer: {
+                        Text("POV Monitor sets the camera’s front LED while the app is open and connected. Green switches off when you leave the app. These options put the camera’s tally in Manual mode, which replaces NDI tally.")
+                    }
+                }
                 Section {
                     Picker("Preview quality", selection: $detail) {
                         Text("Fast").tag(false)
@@ -78,6 +95,7 @@ struct GeneralSettingsView: View {
                 Section("Preview overlays") {
                     Toggle("LIVE indicator", isOn: $live)
                     Toggle("Elapsed recording timer", isOn: $elapsed)
+                    Toggle("Red border while recording", isOn: $tallyBorder)
                 }
                 Section("Camera & app info") {
                     LabeledContent("Camera", value: identity?.device_name ?? "Unavailable")
@@ -100,6 +118,8 @@ struct GeneralSettingsView: View {
             .task(id: host) {
                 do { identity = try await api.identity(); identityError = nil }
                 catch { if !Task.isCancelled { identityError = error.localizedDescription } }
+                // Cameras without a tally LED reject this read. The setting stays hidden for them.
+                tally = try? await api.tallyLight()
             }
             .alert("Restart camera?", isPresented: $confirmRestart) {
                 Button("Restart", role: .destructive) { Task { await restart() } }

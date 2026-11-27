@@ -57,6 +57,7 @@ final class Recorder: ObservableObject {
     @Published private(set) var connection = Connection.connecting
     @Published private(set) var pending: Bool?
     @Published private(set) var notice: String?
+    @Published private(set) var tallyNotice: String?
 
     private let session: URLSession
 
@@ -65,6 +66,22 @@ final class Recorder: ObservableObject {
     private var host: String?
     private var revision = 0
     private var awaitingConfirmation: Bool?
+
+    // Tally: while this app is connected, the camera's LED shows red during a confirmed SD
+    // recording and, optionally, green otherwise. With both options off the app leaves it alone.
+    private(set) var redWhileRecording = false
+    private(set) var greenWhileConnected = false
+    private var appliedTally: TallyColor?
+    private var foreground = true
+    private var tallyHost: String?
+    private var tallyRetryAt: TimeInterval = 0
+    private var syncingTally = false
+
+    private var wantedTally: TallyColor? {
+        guard redWhileRecording || greenWhileConnected, connection == .connected, let card else { return nil }
+        if redWhileRecording && card.recordingStatus == 1 { return .red }
+        return greenWhileConnected && foreground ? .green : .off
+    }
 
     var canControl: Bool {
         guard pending == nil, connection == .connected, let card else { return false }
@@ -83,9 +100,65 @@ final class Recorder: ObservableObject {
         if connection != link { connection = link }
     }
 
+    func setTallyOptions(redWhileRecording red: Bool, greenWhileConnected green: Bool) {
+        guard red != redWhileRecording || green != greenWhileConnected else { return }
+        redWhileRecording = red
+        greenWhileConnected = green
+        tallyRetryAt = 0
+        tallyNotice = nil
+        // Leave the LED dark rather than stuck on when both options are switched off.
+        if !red && !green {
+            let lit = appliedTally != nil && appliedTally != .off
+            appliedTally = nil
+            if lit, let tallyHost {
+                let api = CameraAPI(host: tallyHost, session: session)
+                Task { _ = try? await api.setTally(.off) }
+            }
+        }
+    }
+
+    /// Green means the app is in use. It switches off as soon as the app stops being active,
+    /// including the app switcher, because iOS ends an app there without warning. A red recording
+    /// tally stays on, because the camera keeps recording without the app.
+    func setForeground(_ active: Bool) async {
+        guard active != foreground else { return }
+        foreground = active
+        guard !active, appliedTally == .green, let tallyHost else { return }
+        appliedTally = nil
+        if (try? await CameraAPI(host: tallyHost, session: session).setTally(.off)) != nil, !foreground {
+            appliedTally = .off
+        }
+    }
+
+    private func syncTally(_ api: CameraAPI, address: String) async {
+        guard !syncingTally, let wanted = wantedTally, wanted != appliedTally,
+              ProcessInfo.processInfo.systemUptime >= tallyRetryAt else { return }
+        syncingTally = true
+        defer { syncingTally = false }
+        do {
+            try await api.setTally(wanted)
+            guard host == address else { return }
+            if !redWhileRecording && !greenWhileConnected {
+                // Both options were switched off while this change was in flight.
+                if wanted != .off { _ = try? await api.setTally(.off) }
+                return
+            }
+            appliedTally = wanted
+            tallyHost = address
+            tallyNotice = nil
+        } catch {
+            guard host == address, wantedTally != nil else { return }
+            // Retry on a later poll, spaced out so the camera isn't flooded with commands.
+            tallyRetryAt = ProcessInfo.processInfo.systemUptime + 5
+            tallyNotice = "Tally light: \(error.localizedDescription)"
+        }
+    }
+
     func monitor(_ address: String) async {
         revision += 1
         host = address
+        appliedTally = nil
+        tallyRetryAt = 0
         card = nil
         clock = nil
         lastConfirmedAt = nil
@@ -107,6 +180,7 @@ final class Recorder: ObservableObject {
                             awaitingConfirmation = nil
                             notice = nil
                         }
+                        await syncTally(api, address: address)
                     }
                 } catch {
                     guard !Task.isCancelled, host == address else { return }
@@ -127,6 +201,10 @@ final class Recorder: ObservableObject {
         let api = CameraAPI(host: address, session: session)
         notice = nil
         awaitingConfirmation = nil
+        // The camera rejects commands sent too close together. Let a tally change finish first.
+        for _ in 0..<30 where syncingTally {
+            try? await Task.sleep(for: .milliseconds(100))
+        }
         defer {
             if commandRevision == revision { pending = nil }
         }

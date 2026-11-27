@@ -22,6 +22,9 @@ struct MonitorView: View {
     @AppStorage("monitorHeadphones") private var headphones = false
     @AppStorage("showLiveBadge") private var liveBadge = true
     @AppStorage("showElapsedTimer") private var elapsedTimer = true
+    @AppStorage("showTallyBorder") private var tallyBorder = true
+    @AppStorage("tallyWhileRecording") private var tallyRed = false
+    @AppStorage("tallyWhileConnected") private var tallyGreen = false
     @AppStorage("recordHaptics") private var recordHaptics = false
     @AppStorage("lowSpaceMinutes") private var lowSpaceMinutes = 0
     @State private var bitsPerSecond: Int?
@@ -70,6 +73,9 @@ struct MonitorView: View {
                                 .disabled(recorder.pending != nil)
                             }
                             if let notice = recorder.notice {
+                                Text(notice).font(.caption).foregroundStyle(.orange)
+                            }
+                            if let notice = recorder.tallyNotice {
                                 Text(notice).font(.caption).foregroundStyle(.orange)
                             }
                         }
@@ -133,8 +139,19 @@ struct MonitorView: View {
         .onChange(of: scene) { phase in
             UIApplication.shared.isIdleTimerDisabled = keepAwake && phase == .active
             if phase == .background { moreOpen = false }
+            // Ask iOS for a moment to switch off the green "connected" tally.
+            let task = UIApplication.shared.beginBackgroundTask()
+            Task {
+                await recorder.setForeground(phase == .active)
+                UIApplication.shared.endBackgroundTask(task)
+            }
         }
-        .onAppear { UIApplication.shared.isIdleTimerDisabled = keepAwake && scene == .active }
+        .onAppear {
+            UIApplication.shared.isIdleTimerDisabled = keepAwake && scene == .active
+            recorder.setTallyOptions(redWhileRecording: tallyRed, greenWhileConnected: tallyGreen)
+        }
+        .onChange(of: tallyRed) { recorder.setTallyOptions(redWhileRecording: $0, greenWhileConnected: tallyGreen) }
+        .onChange(of: tallyGreen) { recorder.setTallyOptions(redWhileRecording: tallyRed, greenWhileConnected: $0) }
         .onChange(of: keepAwake) { UIApplication.shared.isIdleTimerDisabled = $0 && scene == .active }
         .task(id: "\(monitorID)-\(sheet == .settings)") {
             guard awake else { return }
@@ -270,6 +287,16 @@ struct MonitorView: View {
             }
         }
         .clipShape(RoundedRectangle(cornerRadius: expanded ? 0 : 10))
+        .overlay {
+            // Tally: the camera confirms an SD recording is running. Dimmed while that can't be rechecked.
+            if tallyBorder && recorder.card?.recordingStatus == 1 {
+                RoundedRectangle(cornerRadius: expanded ? 0 : 10)
+                    .strokeBorder(recordRed, lineWidth: expanded ? 6 : 4)
+                    .opacity(recorder.connection == .unreachable ? 0.4 : 1)
+                    .allowsHitTesting(false)
+                    .accessibilityHidden(true)
+            }
+        }
         .contentShape(Rectangle())
         .onTapGesture { expanded.toggle() }
         .overlay(alignment: .bottomTrailing) {

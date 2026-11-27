@@ -154,6 +154,50 @@ struct CameraIdentity: Decodable {
     let device_name: String?, model: String?, firmware_version: String?, hardware_version: String?
 }
 
+/// LED colors the app sets in the camera's Manual tally mode.
+enum TallyColor: String, Equatable {
+    case off, red, green
+}
+
+/// The camera's front tally LED. Modes and colors are indexes into the camera's own lists.
+struct TallyLight: Equatable {
+    var enabled: Bool
+    var mode: Int
+    var color: Int
+    let modes: [String]
+    let colors: [String]
+
+    init(fields: CameraFields) throws {
+        guard let enabled = fields["switch"] as? Int, let mode = fields["mode_id"] as? Int,
+              let color = fields["color_id"] as? Int, let modes = fields["mode_list"] as? [String],
+              let colors = fields["color_list"] as? [String] else { throw CameraAPI.Failure.unexpectedResponse }
+        self.enabled = enabled == 1
+        self.mode = mode
+        self.color = color
+        self.modes = modes
+        self.colors = colors
+    }
+
+    // POVZoom firmware 2.0 also lists a recorder mode, but it leaves the LED dark during SD
+    // recording. The app drives Manual mode instead.
+    var manualMode: Int? { modes.firstIndex { $0.lowercased() == "manual" } }
+    private func color(_ name: String) -> Int? { colors.firstIndex { $0.lowercased() == name } }
+
+    /// True when the app can set this color in Manual mode, and switch the LED off again.
+    func supports(_ tally: TallyColor) -> Bool { target(tally) != nil && target(.off) != nil }
+
+    /// Whether the LED is switched on in Manual mode with this color.
+    func shows(_ tally: TallyColor) -> Bool {
+        guard let target = target(tally) else { return false }
+        return enabled && mode == target.mode && color == target.color
+    }
+
+    fileprivate func target(_ tally: TallyColor) -> (mode: Int, color: Int)? {
+        guard let manualMode, let color = color(tally.rawValue) else { return nil }
+        return (manualMode, color)
+    }
+}
+
 extension CameraAPI {
     private func readFields(_ path: String, _ group: String, _ opt: String? = nil) async throws -> CameraFields {
         var body: CameraFields = ["group": group]
@@ -179,6 +223,37 @@ extension CameraAPI {
     func identity() async throws -> CameraIdentity {
         try await decoded(readFields("/system", "sys_attr", "get_sys_attr_info"))
     }
+    func tallyLight() async throws -> TallyLight {
+        try await TallyLight(fields: readFields("/system", "tally_led", "get_tally_led_info"))
+    }
+
+    /// Sets the LED color in Manual mode, then verifies the camera's readback.
+    /// Like the camera's web interface, this switches the LED on separately and rewrites the
+    /// full tally record, so only the mode and color change.
+    @discardableResult
+    func setTally(_ tally: TallyColor) async throws -> TallyLight {
+        var data = try await readFields("/system", "tally_led", "get_tally_led_info")
+        let current = try TallyLight(fields: data)
+        guard let target = current.target(tally) else {
+            throw CameraSettingError("This camera's tally light has no manual \(tally.rawValue) setting.")
+        }
+        if current.shows(tally) { return current }
+        if !current.enabled {
+            _ = try await json(path: "/system", setting: true, body: ["group": "tally_led", "opt": "set_tally_led_switch",
+                "data": ["switch": 1]])
+        }
+        if current.mode != target.mode || current.color != target.color {
+            data["switch"] = 1
+            data["mode_id"] = target.mode
+            data["color_id"] = target.color
+            _ = try await json(path: "/system", setting: true, body: ["group": "tally_led", "opt": "set_tally_led_info",
+                "data": data])
+        }
+        let applied = try await tallyLight()
+        guard applied.shows(tally) else { throw CameraSettingError("The camera didn't apply the tally light change.") }
+        return applied
+    }
+
     func destinations() async throws -> [StreamDestination] {
         let reply = try await json(path: "/stream", body: ["group": "getStreamStatus"])
         guard let list = reply["publish_status"] as? [CameraFields] else { throw Failure.unexpectedResponse }
