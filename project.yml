@@ -1,0 +1,35 @@
+name: POV Monitor
+options:
+  deploymentTarget:
+    iOS: "16.0"
+  createIntermediateGroups: true
+targets:
+  POVMonitor:
+    type: application
+    platform: iOS
+    sources:
+      - path: POVMonitor
+        excludes: [Info.plist]
+    dependencies:
+      - framework: Vendor/MobileVLCKit.xcframework
+        embed: true
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: studio.povzoom.POVMonitor
+        DEVELOPMENT_TEAM: UFWV49P4TN
+        CODE_SIGN_STYLE: Automatic
+        TARGETED_DEVICE_FAMILY: "1"
+        SUPPORTS_MACCATALYST: NO
+        INFOPLIST_FILE: POVMonitor/Info.plist
+        MARKETING_VERSION: "1.6.1"
+        CURRENT_PROJECT_VERSION: "16"
+        SWIFT_VERSION: "5.0"
+        SWIFT_OBJC_BRIDGING_HEADER: POVMonitor/RTSP-Bridging-Header.h
+      configs:
+        Debug:
+          PRODUCT_BUNDLE_IDENTIFIER: studio.povzoom.POVMonitor.$(DEVELOPMENT_TEAM)
+schemes:
+  POVMonitor:
+    build:
+      targets:
+        POVMonitor: all

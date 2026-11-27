@@ -1,0 +1,290 @@
+import AVKit
+import SwiftUI
+
+private struct ClipDeletionPrompt: Identifiable {
+    let id = UUID()
+    let clips: [SDClip]
+}
+
+struct ClipsView: View {
+    let host: String
+    @Environment(\.dismiss) private var dismiss
+    @State private var page = 1
+    @State private var result: ClipPage?
+    @State private var error: String?
+    @State private var revision = 0
+    @State private var loading = true
+    @State private var selecting = false
+    @State private var selection: [SDClip.ID: SDClip] = [:]
+    @State private var confirmation: ClipDeletionPrompt?
+    @State private var deletionProgress: String?
+    @State private var deletionNotice: String?
+
+    var body: some View {
+        NavigationStack {
+            List {
+                if let deletionProgress {
+                    ProgressView(deletionProgress)
+                } else if let deletionNotice {
+                    Text(deletionNotice).foregroundStyle(.orange)
+                }
+                if let error {
+                    Text(error).foregroundStyle(.secondary)
+                    Button("Retry") { Task { await load() } }
+                } else if loading && result == nil {
+                    ProgressView("Reading SD card…")
+                } else if result?.storage_info?.status == 0 {
+                    Text("No SD card mounted.")
+                } else if let result {
+                    let clips = result.storage_files ?? []
+                    if clips.isEmpty { Text("No recorded clips on this card.") }
+                    ForEach(clips) { clip in
+                        if selecting {
+                            selectionRow(clip)
+                        } else {
+                            clipRow(clip)
+                                .swipeActions(edge: .trailing, allowsFullSwipe: true) {
+                                    if clip.hasEnded && !loading {
+                                        Button { startDeletion([clip]) } label: {
+                                            Label("Delete", systemImage: "trash")
+                                        }.tint(.red)
+                                    }
+                                }
+                                .contextMenu {
+                                    if clip.hasEnded && !loading {
+                                        Button(role: .destructive) {
+                                            confirmation = ClipDeletionPrompt(clips: [clip])
+                                        } label: { Label("Delete", systemImage: "trash") }
+                                    }
+                                }
+                        }
+                    }
+                    if result.control.lastPage > 1 {
+                        HStack {
+                            Button("Previous") { page -= 1 }.disabled(page <= 1)
+                            Spacer()
+                            Text("\(page) / \(result.control.lastPage)").font(.caption)
+                            Spacer()
+                            Button("Next") { page += 1 }.disabled(page >= result.control.lastPage)
+                        }.buttonStyle(.borderless).disabled(loading)
+                    }
+                }
+            }
+            .disabled(deletionProgress != nil)
+            .refreshable { await load() }
+            .navigationTitle("SD card clips")
+            .toolbar {
+                ToolbarItem(placement: .navigationBarLeading) {
+                    Button(selecting ? "Cancel" : "Select") {
+                        selection.removeAll()
+                        selecting.toggle()
+                    }
+                    .disabled(deletionProgress != nil || (!selecting && result?.storage_files?.isEmpty != false))
+                }
+                ToolbarItem(placement: .navigationBarTrailing) {
+                    if selecting {
+                        Button(selection.isEmpty ? "Delete" : "Delete (\(selection.count))", role: .destructive) {
+                            confirmation = ClipDeletionPrompt(clips: selection.values.sorted { $0.id < $1.id })
+                        }
+                        .tint(.red)
+                        .disabled(selection.isEmpty || loading || error != nil || deletionProgress != nil)
+                    } else {
+                        Button("Done") { dismiss() }.disabled(deletionProgress != nil)
+                    }
+                }
+            }
+            .task(id: page) { await load() }
+            .alert(item: $confirmation) { prompt in
+                let count = prompt.clips.count
+                let title = count == 1 ? "Delete this clip?" : "Delete \(count) clips?"
+                let subject = count == 1 ? "“\(prompt.clips[0].filename)”" : "These \(count) clips"
+                return Alert(title: Text(title),
+                             message: Text("\(subject) will be permanently removed from the camera’s SD card."),
+                             primaryButton: .destructive(Text("Delete")) { startDeletion(prompt.clips) },
+                             secondaryButton: .cancel())
+            }
+        }
+        .interactiveDismissDisabled(deletionProgress != nil)
+    }
+
+    @ViewBuilder
+    private func clipRow(_ clip: SDClip) -> some View {
+        if let url = clip.playbackURL(host: host) {
+            NavigationLink {
+                ClipPlayer(url: url).navigationTitle(clip.filename).navigationBarTitleDisplayMode(.inline)
+            } label: { clipLabel(clip) }
+        } else { clipLabel(clip) }
+    }
+
+    private func selectionRow(_ clip: SDClip) -> some View {
+        let selected = selection[clip.id] != nil
+        return Button {
+            if selected { selection.removeValue(forKey: clip.id) }
+            else { selection[clip.id] = clip }
+        } label: {
+            HStack(spacing: 12) {
+                Image(systemName: selected ? "checkmark.circle.fill" : "circle")
+                    .font(.title3)
+                    .foregroundStyle(selected ? Color.accentColor : .secondary)
+                    .accessibilityHidden(true)
+                clipLabel(clip)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(selected ? .isSelected : [])
+        .disabled(!clip.hasEnded || loading)
+    }
+
+    private func clipLabel(_ clip: SDClip) -> some View {
+        VStack(alignment: .leading, spacing: 5) {
+            Text(clip.filename).font(.subheadline.weight(.medium)).lineLimit(2)
+            let duration = clip.duration.map { String(format: "%d:%02d", $0 / 60, $0 % 60) }
+            Text([clip.start_time, duration, clip.file_size.map { "\($0) MB" }].compactMap { $0 }.joined(separator: "  ·  "))
+                .font(.caption).foregroundStyle(.secondary)
+        }.padding(.vertical, 4)
+    }
+
+    private func load(afterDeletion: Bool = false) async {
+        revision += 1
+        let current = revision
+        error = nil
+        loading = true
+        do {
+            let api = CameraAPI(host: host)
+            // Some firmware rejects an out-of-range page after a batch empties the last page.
+            if afterDeletion && page > 1 {
+                let first = try await api.clips(page: 1)
+                guard !Task.isCancelled, current == revision else { return }
+                let last = max(1, first.control.lastPage)
+                if page > last {
+                    result = nil
+                    page = last
+                    return
+                }
+            }
+            let found = try await api.clips(page: page)
+            guard !Task.isCancelled, current == revision else { return }
+            let lastPage = max(1, found.control.lastPage)
+            if page > lastPage {
+                page = lastPage
+                return
+            }
+            result = found
+            if found.control.sum == 0 || found.storage_info?.status == 0 {
+                selection.removeAll()
+                selecting = false
+            }
+        } catch {
+            guard !Task.isCancelled, current == revision else { return }
+            self.error = "Couldn’t read the SD card. " + error.localizedDescription
+        }
+        loading = false
+    }
+
+    @MainActor
+    private func startDeletion(_ clips: [SDClip]) {
+        guard deletionProgress == nil, !clips.isEmpty else { return }
+        func progress(_ index: Int) -> String {
+            clips.count == 1 ? "Deleting \(clips[0].filename)…" : "Deleting clip \(index + 1) of \(clips.count)…"
+        }
+        deletionProgress = progress(0)
+        deletionNotice = nil
+        Task {
+            var completed = 0
+            do {
+                try await CameraAPI(host: host).deleteClips(clips) { clip in
+                    selection.removeValue(forKey: clip.id)
+                    completed += 1
+                    if completed < clips.count { deletionProgress = progress(completed) }
+                }
+                selecting = false
+            } catch {
+                let clip = clips[completed]
+                // A lost acknowledgement can mean the file is already gone. Retry only by reselecting it.
+                selection.removeValue(forKey: clip.id)
+                let prefix = clips.count > 1 ? "Deleted \(completed) of \(clips.count). " : ""
+                deletionNotice = prefix + "Couldn’t confirm deletion of \(clip.filename). " + error.localizedDescription
+            }
+            await load(afterDeletion: true)
+            deletionProgress = nil
+        }
+    }
+}
+
+struct LastTakeView: View {
+    let host: String
+    @Environment(\.dismiss) private var dismiss
+    @State private var clip: SDClip?
+    @State private var message: String?
+    @State private var attempt = 0
+
+    var body: some View {
+        NavigationStack {
+            Group {
+                if let clip, let url = clip.playbackURL(host: host) {
+                    ClipPlayer(url: url)
+                } else if let message {
+                    VStack(spacing: 12) {
+                        Text(message).multilineTextAlignment(.center)
+                        Button("Check again") { attempt += 1 }
+                    }.padding()
+                } else {
+                    ProgressView("Finding the last take…")
+                }
+            }
+            .navigationTitle(clip?.filename ?? "Last take")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
+            .task(id: attempt) {
+                message = nil
+                do {
+                    let latest = try await CameraAPI(host: host).lastTake()
+                    try Task.checkCancellation()
+                    clip = latest
+                    if latest == nil { message = "No completed take is available on the SD card." }
+                } catch {
+                    if !Task.isCancelled { message = error.localizedDescription }
+                }
+            }
+        }
+    }
+}
+
+private struct ClipPlayer: View {
+    let url: URL
+    @State private var player: AVPlayer?
+    @State private var failure: String?
+    @State private var observation: NSKeyValueObservation?
+    var body: some View {
+        ZStack {
+            Color.black.ignoresSafeArea()
+            if let failure {
+                VStack {
+                    Text(failure).multilineTextAlignment(.center)
+                    Button("Retry playback") { start() }
+                }.padding()
+            } else if let player { VideoPlayer(player: player) }
+        }
+        .onAppear { start() }
+        .onDisappear { observation = nil; player?.pause(); player = nil }
+    }
+
+    private func start() {
+        observation = nil
+        player?.pause()
+        failure = nil
+        let item = AVPlayerItem(url: url)
+        let next = AVPlayer(playerItem: item)
+        player = next
+        observation = item.observe(\.status, options: [.initial, .new]) { item, _ in
+            if item.status == .failed {
+                Task { @MainActor in
+                    if player?.currentItem === item { failure = item.error?.localizedDescription ?? "The clip could not be played." }
+                }
+            }
+        }
+        next.play()
+    }
+}

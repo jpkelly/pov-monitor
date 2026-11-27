@@ -1,0 +1,6 @@
+/Vendor/
+/.build/
+xcuserdata/
+*.xcuserstate
+.DS_Store
+/Dist/

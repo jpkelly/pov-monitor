@@ -1,0 +1,474 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 77;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		363B551C3CEC5A83CCF55952 /* LensControlsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5EB2A97FD1E3C073AE635FC6 /* LensControlsView.swift */; };
+		37934CDE86198DF8ACA33069 /* GeneralSettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 02277CC9E057C23A525535A4 /* GeneralSettingsView.swift */; };
+		44717D3CEBB754811E488BB3 /* Administration.swift in Sources */ = {isa = PBXBuildFile; fileRef = B46BD2EE132BC5D964912C6E /* Administration.swift */; };
+		4B31977444AA978A4183BD3F /* LensMonitor.swift in Sources */ = {isa = PBXBuildFile; fileRef = 20094C8E39E4CAF1E501A229 /* LensMonitor.swift */; };
+		52260892832E3E89C060726C /* ClipsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9A0BD7BA92E073D5D2E6EF94 /* ClipsView.swift */; };
+		54171406D35780ED6B190060 /* ProfileExpiration.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8422195D74DB3F2BAC832E39 /* ProfileExpiration.swift */; };
+		58E662C9C3C5A937CCF30716 /* POVMonitorApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 939BF665C283BF5AA5397008 /* POVMonitorApp.swift */; };
+		67F44660C4D6942F76FAD535 /* CameraAPI.swift in Sources */ = {isa = PBXBuildFile; fileRef = B12AA6662672387360ADB539 /* CameraAPI.swift */; };
+		71E496FB0E8862C3C471D7B9 /* CameraControlPanel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 298585C8178FBD36E4AEC69C /* CameraControlPanel.swift */; };
+		79A2E5BB88578827968F6032 /* AudioMeter.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3E2BEAFE7B5D0DDCCC35A11A /* AudioMeter.swift */; };
+		7F18784368203C0AE890AA99 /* CameraNetwork.swift in Sources */ = {isa = PBXBuildFile; fileRef = F7A11AF90ED07B22FD642ACB /* CameraNetwork.swift */; };
+		847C583770171829F6CA69E3 /* MonitorView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6707A448EA334C98F6C1FFA6 /* MonitorView.swift */; };
+		8868C693973DE5504428221D /* AppIcon60@3x.png in Resources */ = {isa = PBXBuildFile; fileRef = 7EAF3A70F96E2FFD395016CF /* AppIcon60@3x.png */; };
+		9104739BA8ECEA4C2C67B521 /* AppIcon60@2x.png in Resources */ = {isa = PBXBuildFile; fileRef = 8084589E981DF5D12F79BC37 /* AppIcon60@2x.png */; };
+		94ADF1603D6915748DE6217B /* VideoFormat.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3CE4C06F47CDE5BC576E37EF /* VideoFormat.swift */; };
+		A1F8884C0E6FDEE53354F68F /* StreamingSettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8D067727ADD1B60B179D5468 /* StreamingSettingsView.swift */; };
+		AE98355F24978DA29AE19054 /* MobileVLCKit.xcframework in Embed Frameworks */ = {isa = PBXBuildFile; fileRef = 5D1BE6DBC198C957630B5FC8 /* MobileVLCKit.xcframework */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
+		AFD39420E404847C5A4E2795 /* Preview.swift in Sources */ = {isa = PBXBuildFile; fileRef = B2EF8EB78525E7FB66CABDC8 /* Preview.swift */; };
+		BDB3A45E2551687620FA7DA9 /* AboutView.swift in Sources */ = {isa = PBXBuildFile; fileRef = ACA307EC99AA46A2F2AC29BF /* AboutView.swift */; };
+		C3EDD85B725660AE75335ACE /* VLCKit-License.txt in Resources */ = {isa = PBXBuildFile; fileRef = 569120BFA4B31B71E9923FA1 /* VLCKit-License.txt */; };
+		C420ECF7CCE5758BF9D9F045 /* RTSPEncoderView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3644F5CF09EB3A6CB005E5C3 /* RTSPEncoderView.swift */; };
+		C9B308EC0DBD2BC6C61776C9 /* CameraSettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = B12D1212337D609D9F31CE8E /* CameraSettings.swift */; };
+		CB1B7BAC2D2DD097012E8F55 /* CameraAudioReading.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1C55DC1D68350E908FFE10F5 /* CameraAudioReading.swift */; };
+		D9A63E6D294CCD78D998731E /* LensControl.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2AF67CB3B13AD572D89DDA2D /* LensControl.swift */; };
+		EB00FD5695543057908DBCC0 /* Recorder.swift in Sources */ = {isa = PBXBuildFile; fileRef = 79CC6DDF3B3FF6FBE8F35078 /* Recorder.swift */; };
+		EC70FFE9CFC57D996E141D27 /* MobileVLCKit.xcframework in Frameworks */ = {isa = PBXBuildFile; fileRef = 5D1BE6DBC198C957630B5FC8 /* MobileVLCKit.xcframework */; };
+		FB3501E9183D8FBBA4BC6C52 /* CameraNetworkSettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0712F8589C83ADA84D998C54 /* CameraNetworkSettingsView.swift */; };
+		FB8B88EE8489F328FE308A89 /* LensScale.swift in Sources */ = {isa = PBXBuildFile; fileRef = C4E373ADEF968D582A97FB5F /* LensScale.swift */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXCopyFilesBuildPhase section */
+		B3A7F4F2EA266D5DF1E50135 /* Embed Frameworks */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 10;
+			files = (
+				AE98355F24978DA29AE19054 /* MobileVLCKit.xcframework in Embed Frameworks */,
+			);
+			name = "Embed Frameworks";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXCopyFilesBuildPhase section */
+
+/* Begin PBXFileReference section */
+		02277CC9E057C23A525535A4 /* GeneralSettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GeneralSettingsView.swift; sourceTree = "<group>"; };
+		0712F8589C83ADA84D998C54 /* CameraNetworkSettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CameraNetworkSettingsView.swift; sourceTree = "<group>"; };
+		1C55DC1D68350E908FFE10F5 /* CameraAudioReading.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CameraAudioReading.swift; sourceTree = "<group>"; };
+		20094C8E39E4CAF1E501A229 /* LensMonitor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LensMonitor.swift; sourceTree = "<group>"; };
+		298585C8178FBD36E4AEC69C /* CameraControlPanel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CameraControlPanel.swift; sourceTree = "<group>"; };
+		2AF67CB3B13AD572D89DDA2D /* LensControl.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LensControl.swift; sourceTree = "<group>"; };
+		3644F5CF09EB3A6CB005E5C3 /* RTSPEncoderView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RTSPEncoderView.swift; sourceTree = "<group>"; };
+		3CE4C06F47CDE5BC576E37EF /* VideoFormat.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VideoFormat.swift; sourceTree = "<group>"; };
+		3E2BEAFE7B5D0DDCCC35A11A /* AudioMeter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AudioMeter.swift; sourceTree = "<group>"; };
+		45931E433BCB83DF2BA4FF0C /* POVMonitor.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = POVMonitor.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		569120BFA4B31B71E9923FA1 /* VLCKit-License.txt */ = {isa = PBXFileReference; lastKnownFileType = text; path = "VLCKit-License.txt"; sourceTree = "<group>"; };
+		5D1BE6DBC198C957630B5FC8 /* MobileVLCKit.xcframework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.xcframework; name = MobileVLCKit.xcframework; path = Vendor/MobileVLCKit.xcframework; sourceTree = "<group>"; };
+		5EB2A97FD1E3C073AE635FC6 /* LensControlsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LensControlsView.swift; sourceTree = "<group>"; };
+		6707A448EA334C98F6C1FFA6 /* MonitorView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MonitorView.swift; sourceTree = "<group>"; };
+		76F4C4BF73A517E0F3A22B66 /* RTSP-Bridging-Header.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = "RTSP-Bridging-Header.h"; sourceTree = "<group>"; };
+		79CC6DDF3B3FF6FBE8F35078 /* Recorder.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Recorder.swift; sourceTree = "<group>"; };
+		7EAF3A70F96E2FFD395016CF /* AppIcon60@3x.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = "AppIcon60@3x.png"; sourceTree = "<group>"; };
+		8084589E981DF5D12F79BC37 /* AppIcon60@2x.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = "AppIcon60@2x.png"; sourceTree = "<group>"; };
+		8422195D74DB3F2BAC832E39 /* ProfileExpiration.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProfileExpiration.swift; sourceTree = "<group>"; };
+		8D067727ADD1B60B179D5468 /* StreamingSettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StreamingSettingsView.swift; sourceTree = "<group>"; };
+		939BF665C283BF5AA5397008 /* POVMonitorApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = POVMonitorApp.swift; sourceTree = "<group>"; };
+		9A0BD7BA92E073D5D2E6EF94 /* ClipsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ClipsView.swift; sourceTree = "<group>"; };
+		ACA307EC99AA46A2F2AC29BF /* AboutView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AboutView.swift; sourceTree = "<group>"; };
+		B12AA6662672387360ADB539 /* CameraAPI.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CameraAPI.swift; sourceTree = "<group>"; };
+		B12D1212337D609D9F31CE8E /* CameraSettings.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CameraSettings.swift; sourceTree = "<group>"; };
+		B2EF8EB78525E7FB66CABDC8 /* Preview.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Preview.swift; sourceTree = "<group>"; };
+		B46BD2EE132BC5D964912C6E /* Administration.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Administration.swift; sourceTree = "<group>"; };
+		C4E373ADEF968D582A97FB5F /* LensScale.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LensScale.swift; sourceTree = "<group>"; };
+		F7A11AF90ED07B22FD642ACB /* CameraNetwork.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CameraNetwork.swift; sourceTree = "<group>"; };
+/* End PBXFileReference section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		3EB7C87EE89AFDC4081BFD44 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				EC70FFE9CFC57D996E141D27 /* MobileVLCKit.xcframework in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		582C9C1C391E4AD17914FDBD /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				45931E433BCB83DF2BA4FF0C /* POVMonitor.app */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+		5FCF306374E89744BB774D72 /* POVMonitor */ = {
+			isa = PBXGroup;
+			children = (
+				ACA307EC99AA46A2F2AC29BF /* AboutView.swift */,
+				8084589E981DF5D12F79BC37 /* AppIcon60@2x.png */,
+				7EAF3A70F96E2FFD395016CF /* AppIcon60@3x.png */,
+				3E2BEAFE7B5D0DDCCC35A11A /* AudioMeter.swift */,
+				298585C8178FBD36E4AEC69C /* CameraControlPanel.swift */,
+				0712F8589C83ADA84D998C54 /* CameraNetworkSettingsView.swift */,
+				9A0BD7BA92E073D5D2E6EF94 /* ClipsView.swift */,
+				02277CC9E057C23A525535A4 /* GeneralSettingsView.swift */,
+				5EB2A97FD1E3C073AE635FC6 /* LensControlsView.swift */,
+				6707A448EA334C98F6C1FFA6 /* MonitorView.swift */,
+				939BF665C283BF5AA5397008 /* POVMonitorApp.swift */,
+				B2EF8EB78525E7FB66CABDC8 /* Preview.swift */,
+				76F4C4BF73A517E0F3A22B66 /* RTSP-Bridging-Header.h */,
+				3644F5CF09EB3A6CB005E5C3 /* RTSPEncoderView.swift */,
+				8D067727ADD1B60B179D5468 /* StreamingSettingsView.swift */,
+				FB06F3F592C15F9328904E2C /* Camera */,
+				A0C56EE628E72FCFF3A45AED /* Notices */,
+			);
+			path = POVMonitor;
+			sourceTree = "<group>";
+		};
+		94E10D41F96A361E8F113E53 /* Frameworks */ = {
+			isa = PBXGroup;
+			children = (
+				5D1BE6DBC198C957630B5FC8 /* MobileVLCKit.xcframework */,
+			);
+			name = Frameworks;
+			sourceTree = "<group>";
+		};
+		A0C56EE628E72FCFF3A45AED /* Notices */ = {
+			isa = PBXGroup;
+			children = (
+				569120BFA4B31B71E9923FA1 /* VLCKit-License.txt */,
+			);
+			path = Notices;
+			sourceTree = "<group>";
+		};
+		DAF4BE1692E05582BD65D78B = {
+			isa = PBXGroup;
+			children = (
+				5FCF306374E89744BB774D72 /* POVMonitor */,
+				94E10D41F96A361E8F113E53 /* Frameworks */,
+				582C9C1C391E4AD17914FDBD /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		FB06F3F592C15F9328904E2C /* Camera */ = {
+			isa = PBXGroup;
+			children = (
+				B46BD2EE132BC5D964912C6E /* Administration.swift */,
+				B12AA6662672387360ADB539 /* CameraAPI.swift */,
+				1C55DC1D68350E908FFE10F5 /* CameraAudioReading.swift */,
+				F7A11AF90ED07B22FD642ACB /* CameraNetwork.swift */,
+				B12D1212337D609D9F31CE8E /* CameraSettings.swift */,
+				2AF67CB3B13AD572D89DDA2D /* LensControl.swift */,
+				20094C8E39E4CAF1E501A229 /* LensMonitor.swift */,
+				C4E373ADEF968D582A97FB5F /* LensScale.swift */,
+				8422195D74DB3F2BAC832E39 /* ProfileExpiration.swift */,
+				79CC6DDF3B3FF6FBE8F35078 /* Recorder.swift */,
+				3CE4C06F47CDE5BC576E37EF /* VideoFormat.swift */,
+			);
+			path = Camera;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		3A8995D15AA9C4FEC836C2F0 /* POVMonitor */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 97B2BA8AFB99D831F16B9850 /* Build configuration list for PBXNativeTarget "POVMonitor" */;
+			buildPhases = (
+				C4771B97F1B31334FB824219 /* Sources */,
+				BD840909EA91FB64D56B3020 /* Resources */,
+				3EB7C87EE89AFDC4081BFD44 /* Frameworks */,
+				B3A7F4F2EA266D5DF1E50135 /* Embed Frameworks */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = POVMonitor;
+			packageProductDependencies = (
+			);
+			productName = POVMonitor;
+			productReference = 45931E433BCB83DF2BA4FF0C /* POVMonitor.app */;
+			productType = "com.apple.product-type.application";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		89288EC58BDE14199BC4553A /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = YES;
+				LastUpgradeCheck = 1430;
+				TargetAttributes = {
+					3A8995D15AA9C4FEC836C2F0 = {
+						DevelopmentTeam = UFWV49P4TN;
+						ProvisioningStyle = Automatic;
+					};
+				};
+			};
+			buildConfigurationList = 10A5EAF95C078A2D7FFBAB13 /* Build configuration list for PBXProject "POV Monitor" */;
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				Base,
+				en,
+			);
+			mainGroup = DAF4BE1692E05582BD65D78B;
+			minimizedProjectReferenceProxies = 1;
+			preferredProjectObjectVersion = 77;
+			productRefGroup = 582C9C1C391E4AD17914FDBD /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				3A8995D15AA9C4FEC836C2F0 /* POVMonitor */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		BD840909EA91FB64D56B3020 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				9104739BA8ECEA4C2C67B521 /* AppIcon60@2x.png in Resources */,
+				8868C693973DE5504428221D /* AppIcon60@3x.png in Resources */,
+				C3EDD85B725660AE75335ACE /* VLCKit-License.txt in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		C4771B97F1B31334FB824219 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				BDB3A45E2551687620FA7DA9 /* AboutView.swift in Sources */,
+				44717D3CEBB754811E488BB3 /* Administration.swift in Sources */,
+				79A2E5BB88578827968F6032 /* AudioMeter.swift in Sources */,
+				67F44660C4D6942F76FAD535 /* CameraAPI.swift in Sources */,
+				CB1B7BAC2D2DD097012E8F55 /* CameraAudioReading.swift in Sources */,
+				71E496FB0E8862C3C471D7B9 /* CameraControlPanel.swift in Sources */,
+				7F18784368203C0AE890AA99 /* CameraNetwork.swift in Sources */,
+				FB3501E9183D8FBBA4BC6C52 /* CameraNetworkSettingsView.swift in Sources */,
+				C9B308EC0DBD2BC6C61776C9 /* CameraSettings.swift in Sources */,
+				52260892832E3E89C060726C /* ClipsView.swift in Sources */,
+				37934CDE86198DF8ACA33069 /* GeneralSettingsView.swift in Sources */,
+				D9A63E6D294CCD78D998731E /* LensControl.swift in Sources */,
+				363B551C3CEC5A83CCF55952 /* LensControlsView.swift in Sources */,
+				4B31977444AA978A4183BD3F /* LensMonitor.swift in Sources */,
+				FB8B88EE8489F328FE308A89 /* LensScale.swift in Sources */,
+				847C583770171829F6CA69E3 /* MonitorView.swift in Sources */,
+				58E662C9C3C5A937CCF30716 /* POVMonitorApp.swift in Sources */,
+				AFD39420E404847C5A4E2795 /* Preview.swift in Sources */,
+				54171406D35780ED6B190060 /* ProfileExpiration.swift in Sources */,
+				C420ECF7CCE5758BF9D9F045 /* RTSPEncoderView.swift in Sources */,
+				EB00FD5695543057908DBCC0 /* Recorder.swift in Sources */,
+				A1F8884C0E6FDEE53354F68F /* StreamingSettingsView.swift in Sources */,
+				94ADF1603D6915748DE6217B /* VideoFormat.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin XCBuildConfiguration section */
+		2557E4946D52742755216E39 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_IDENTITY = "iPhone Developer";
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 16;
+				DEVELOPMENT_TEAM = UFWV49P4TN;
+				FRAMEWORK_SEARCH_PATHS = (
+					"$(inherited)",
+					"\"Vendor\"",
+				);
+				INFOPLIST_FILE = POVMonitor/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = 1.6.1;
+				PRODUCT_BUNDLE_IDENTIFIER = "studio.povzoom.POVMonitor.$(DEVELOPMENT_TEAM)";
+				SDKROOT = iphoneos;
+				SUPPORTS_MACCATALYST = NO;
+				SWIFT_OBJC_BRIDGING_HEADER = "POVMonitor/RTSP-Bridging-Header.h";
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Debug;
+		};
+		AA5C9BD7CAF106B295BBF866 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_TESTABILITY = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_DYNAMIC_NO_PIC = NO;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				GCC_PREPROCESSOR_DEFINITIONS = (
+					"$(inherited)",
+					"DEBUG=1",
+				);
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 16.0;
+				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
+				MTL_FAST_MATH = YES;
+				ONLY_ACTIVE_ARCH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_VERSION = 5.0;
+			};
+			name = Debug;
+		};
+		C9A2B72D95670D7C9E6C56F5 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_IDENTITY = "iPhone Developer";
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 16;
+				DEVELOPMENT_TEAM = UFWV49P4TN;
+				FRAMEWORK_SEARCH_PATHS = (
+					"$(inherited)",
+					"\"Vendor\"",
+				);
+				INFOPLIST_FILE = POVMonitor/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = 1.6.1;
+				PRODUCT_BUNDLE_IDENTIFIER = studio.povzoom.POVMonitor;
+				SDKROOT = iphoneos;
+				SUPPORTS_MACCATALYST = NO;
+				SWIFT_OBJC_BRIDGING_HEADER = "POVMonitor/RTSP-Bridging-Header.h";
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Release;
+		};
+		FAB6AED77F8EB058867F49E2 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				ENABLE_NS_ASSERTIONS = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 16.0;
+				MTL_ENABLE_DEBUG_INFO = NO;
+				MTL_FAST_MATH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				SWIFT_VERSION = 5.0;
+			};
+			name = Release;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		10A5EAF95C078A2D7FFBAB13 /* Build configuration list for PBXProject "POV Monitor" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				AA5C9BD7CAF106B295BBF866 /* Debug */,
+				FAB6AED77F8EB058867F49E2 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		97B2BA8AFB99D831F16B9850 /* Build configuration list for PBXNativeTarget "POVMonitor" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				2557E4946D52742755216E39 /* Debug */,
+				C9A2B72D95670D7C9E6C56F5 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+/* End XCConfigurationList section */
+	};
+	rootObject = 89288EC58BDE14199BC4553A /* Project object */;
+}
