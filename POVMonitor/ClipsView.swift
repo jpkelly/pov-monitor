@@ -6,24 +6,26 @@ private struct ClipDeletionPrompt: Identifiable {
     let clips: [SDClip]
 }
 
-/// Downloads a clip to a temporary folder, repairs the copy if needed, and offers it to the
-/// share sheet. The copy is deleted when sharing ends.
+/// Downloads clips to a temporary folder one after another, repairs the copies if needed, and
+/// offers them to one share sheet. The copies are deleted when sharing ends.
 @MainActor
 final class ClipSharer: ObservableObject {
-    struct Download: Identifiable { let id = UUID(); let url: URL }
+    struct Download: Identifiable { let id = UUID(); let urls: [URL] }
     enum Prompt: Identifiable {
-        case failed(String), incomplete(Download)
+        case failed(String)
+        /// Some clips lack an index. `complete` holds the others, which may be empty.
+        case incomplete(all: Download, complete: Download, count: Int)
         var id: String {
             switch self {
             case .failed(let message): return message
-            case .incomplete(let download): return download.id.uuidString
+            case .incomplete(let all, _, _): return all.id.uuidString
             }
         }
     }
 
     @Published private(set) var busy = false
     @Published private(set) var progress: Double?
-    @Published private(set) var filename = ""
+    @Published private(set) var label = ""
     @Published var ready: Download?
     @Published var prompt: Prompt?
     private var work: Task<Void, Never>?
@@ -33,37 +35,62 @@ final class ClipSharer: ObservableObject {
         .appendingPathComponent("Shared clips", isDirectory: true)
         .appendingPathComponent(UUID().uuidString, isDirectory: true)
 
-    func share(_ clip: SDClip, host: String) {
-        guard !busy else { return }
+    func share(_ clips: [SDClip], host: String) {
+        guard !busy, let first = clips.first else { return }
         busy = true
-        filename = clip.filename
+        label = clips.count == 1 ? "Downloading \(first.filename)" : "Downloading clip 1 of \(clips.count)"
         progress = 0
         work = Task {
             defer { progress = nil; work = nil }
+            var current = first
             do {
                 let folder = self.folder
                 try? FileManager.default.removeItem(at: folder)
                 try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-                // The camera lists sizes in MiB. Keep 500 MB spare for the system.
-                if let mib = clip.file_size,
-                   let free = try? folder.resourceValues(forKeys: [.volumeAvailableCapacityForImportantUsageKey])
+                // Every copy stays until the share sheet closes. The camera lists sizes in MiB.
+                // Keep 500 MB spare for the system.
+                let mib = clips.compactMap(\.file_size).reduce(0, +)
+                if let free = try? folder.resourceValues(forKeys: [.volumeAvailableCapacityForImportantUsageKey])
                     .volumeAvailableCapacityForImportantUsage,
                    Int64(mib) * 1_048_576 + 500_000_000 > free {
-                    throw ClipDownloadError(errorDescription: String(format: "It needs about %.1f GB free on this iPhone.",
-                                                                     Double(mib) * 1_048_576 / 1e9 + 0.5))
+                    let subject = clips.count == 1 ? "This clip needs" : "These \(clips.count) clips need"
+                    prompt = .failed(String(format: "%@ about %.1f GB free on this iPhone.", subject,
+                                            Double(mib) * 1_048_576 / 1e9 + 0.5))
+                    finish()
+                    return
                 }
-                let file = try await CameraAPI(host: host).download(clip, to: folder) { value in
-                    Task { @MainActor [weak self] in if self?.progress != nil { self?.progress = value } }
+                // Weight progress by size so one long take doesn't look nearly done.
+                let weights = clips.map { Double(max(1, $0.file_size ?? 1)) }
+                let total = weights.reduce(0, +)
+                var done = 0.0
+                var files = [URL]()
+                var incomplete = Set<URL>()
+                let api = CameraAPI(host: host)
+                for (index, clip) in clips.enumerated() {
+                    current = clip
+                    if clips.count > 1 { label = "Downloading clip \(index + 1) of \(clips.count)" }
+                    let before = done, weight = weights[index]
+                    let file = try await api.download(clip, to: folder) { value in
+                        Task { @MainActor [weak self] in
+                            if self?.progress != nil { self?.progress = (before + value * weight) / total }
+                        }
+                    }
+                    done += weight
+                    try Task.checkCancellation()
+                    let outcome = try await Task.detached(priority: .userInitiated) { try ClipRepair.repair(fileAt: file) }.value
+                    files.append(file)
+                    if outcome == .unrepairable { incomplete.insert(file) }
                 }
                 try Task.checkCancellation()
-                let outcome = try await Task.detached(priority: .userInitiated) { try ClipRepair.repair(fileAt: file) }.value
-                try Task.checkCancellation()
-                if outcome == .unrepairable { prompt = .incomplete(Download(url: file)) }
-                else { ready = Download(url: file) }
+                let all = Download(urls: files)
+                if incomplete.isEmpty { ready = all }
+                else { prompt = .incomplete(all: all, complete: Download(urls: files.filter { !incomplete.contains($0) }),
+                                            count: incomplete.count) }
             } catch {
                 finish()
                 if !(error is CancellationError) && (error as? URLError)?.code != .cancelled {
-                    prompt = .failed("\(clip.filename) couldn’t be downloaded. \(error.localizedDescription)")
+                    let skipped = clips.count > 1 ? " No clips were shared." : ""
+                    prompt = .failed("\(current.filename) couldn’t be downloaded. \(error.localizedDescription)" + skipped)
                 }
             }
         }
@@ -82,11 +109,11 @@ final class ClipSharer: ObservableObject {
 }
 
 private struct ActivityView: UIViewControllerRepresentable {
-    let url: URL
+    let urls: [URL]
     let completion: () -> Void
 
     func makeUIViewController(context: Context) -> UIActivityViewController {
-        let controller = UIActivityViewController(activityItems: [url], applicationActivities: nil)
+        let controller = UIActivityViewController(activityItems: urls, applicationActivities: nil)
         controller.completionWithItemsHandler = { _, _, _, _ in completion() }
         return controller
     }
@@ -103,7 +130,7 @@ private struct ClipSharing: ViewModifier {
                 if let progress = sharer.progress {
                     HStack(spacing: 12) {
                         ProgressView(value: progress) {
-                            Text("Downloading \(sharer.filename)").font(.caption).lineLimit(1).truncationMode(.middle)
+                            Text(sharer.label).font(.caption).lineLimit(1).truncationMode(.middle)
                         } currentValueLabel: {
                             Text("\(Int(progress * 100))%").font(.caption2).monospacedDigit()
                         }
@@ -115,24 +142,43 @@ private struct ClipSharing: ViewModifier {
                 }
             }
             .sheet(item: $sharer.ready, onDismiss: { sharer.finish() }) { download in
-                ActivityView(url: download.url) { sharer.finish() }
+                ActivityView(urls: download.urls) { sharer.finish() }
                     .presentationDetents([.medium, .large])
                     .ignoresSafeArea()
             }
-            .alert(item: $sharer.prompt) { prompt in
+            .alert(title(sharer.prompt), isPresented: Binding(get: { sharer.prompt != nil },
+                                                              set: { if !$0 { sharer.prompt = nil } }),
+                   presenting: sharer.prompt) { prompt in
                 switch prompt {
-                case .failed(let message):
-                    return Alert(title: Text("Couldn’t share the clip"), message: Text(message))
-                case .incomplete(let download):
-                    return Alert(title: Text("This clip looks incomplete"),
-                                 message: Text("The camera didn’t finish writing it, so other apps may not open it."),
-                                 primaryButton: .default(Text("Share Anyway")) {
-                                     // Let the alert finish dismissing before presenting the share sheet.
-                                     Task { try? await Task.sleep(for: .milliseconds(400)); sharer.present(download) }
-                                 },
-                                 secondaryButton: .cancel { sharer.finish() })
+                case .failed:
+                    Button("OK", role: .cancel) {}
+                case .incomplete(let all, let complete, _):
+                    Button("Share Anyway") { present(all) }
+                    if !complete.urls.isEmpty { Button("Share Complete Clips Only") { present(complete) } }
+                    Button("Cancel", role: .cancel) { sharer.finish() }
+                }
+            } message: { prompt in
+                switch prompt {
+                case .failed(let message): Text(message)
+                case .incomplete(let all, _, let count):
+                    Text(all.urls.count == 1 ? "The camera didn’t finish writing it, so other apps may not open it."
+                         : "The camera didn’t finish writing \(count == 1 ? "one of them" : "\(count) of them"), so other apps may not open \(count == 1 ? "it" : "them").")
                 }
             }
+    }
+
+    private func title(_ prompt: ClipSharer.Prompt?) -> String {
+        switch prompt {
+        case .failed: return "Couldn’t share"
+        case .incomplete(let all, _, let count):
+            return all.urls.count == 1 ? "This clip looks incomplete" : (count == 1 ? "One clip looks incomplete" : "\(count) clips look incomplete")
+        case nil: return ""
+        }
+    }
+
+    /// Lets the alert finish dismissing before presenting the share sheet.
+    private func present(_ download: ClipSharer.Download) {
+        Task { try? await Task.sleep(for: .milliseconds(400)); sharer.present(download) }
     }
 }
 
@@ -175,7 +221,7 @@ struct ClipsView: View {
                         } else {
                             clipRow(clip)
                                 .swipeActions(edge: .trailing, allowsFullSwipe: true) {
-                                    if clip.hasEnded && !loading {
+                                    if clip.hasEnded && !loading && !sharer.busy {
                                         Button { startDeletion([clip]) } label: {
                                             Label("Delete", systemImage: "trash")
                                         }.tint(.red)
@@ -183,18 +229,18 @@ struct ClipsView: View {
                                 }
                                 .swipeActions(edge: .leading) {
                                     if clip.hasEnded && !sharer.busy {
-                                        Button { sharer.share(clip, host: host) } label: {
+                                        Button { sharer.share([clip], host: host) } label: {
                                             Label("Share", systemImage: "square.and.arrow.up")
                                         }.tint(.blue)
                                     }
                                 }
                                 .contextMenu {
                                     if clip.hasEnded && !sharer.busy {
-                                        Button { sharer.share(clip, host: host) } label: {
+                                        Button { sharer.share([clip], host: host) } label: {
                                             Label("Share…", systemImage: "square.and.arrow.up")
                                         }
                                     }
-                                    if clip.hasEnded && !loading {
+                                    if clip.hasEnded && !loading && !sharer.busy {
                                         Button(role: .destructive) {
                                             confirmation = ClipDeletionPrompt(clips: [clip])
                                         } label: { Label("Delete", systemImage: "trash") }
@@ -224,13 +270,18 @@ struct ClipsView: View {
                     }
                     .disabled(deletionProgress != nil || (!selecting && result?.storage_files?.isEmpty != false))
                 }
-                ToolbarItem(placement: .navigationBarTrailing) {
+                ToolbarItemGroup(placement: .navigationBarTrailing) {
                     if selecting {
+                        Button { sharer.share(selection.values.sorted { $0.id < $1.id }, host: host) } label: {
+                            Label("Share", systemImage: "square.and.arrow.up")
+                        }
+                        .accessibilityLabel(selection.isEmpty ? "Share" : "Share \(selection.count) clips")
+                        .disabled(selection.isEmpty || sharer.busy || deletionProgress != nil)
                         Button(selection.isEmpty ? "Delete" : "Delete (\(selection.count))", role: .destructive) {
                             confirmation = ClipDeletionPrompt(clips: selection.values.sorted { $0.id < $1.id })
                         }
                         .tint(.red)
-                        .disabled(selection.isEmpty || loading || error != nil || deletionProgress != nil)
+                        .disabled(selection.isEmpty || loading || error != nil || deletionProgress != nil || sharer.busy)
                     } else {
                         Button("Done") { dismiss() }.disabled(deletionProgress != nil)
                     }
@@ -256,7 +307,7 @@ struct ClipsView: View {
     private func clipRow(_ clip: SDClip) -> some View {
         if let url = clip.playbackURL(host: host) {
             NavigationLink {
-                ClipPlayer(url: url, sharing: sharer.busy, share: clip.hasEnded ? { sharer.share(clip, host: host) } : nil)
+                ClipPlayer(url: url, sharing: sharer.busy, share: clip.hasEnded ? { sharer.share([clip], host: host) } : nil)
                     .navigationTitle(clip.filename).navigationBarTitleDisplayMode(.inline)
             } label: { clipLabel(clip) }
         } else { clipLabel(clip) }
@@ -371,7 +422,7 @@ struct LastTakeView: View {
         NavigationStack {
             Group {
                 if let clip, let url = clip.playbackURL(host: host) {
-                    ClipPlayer(url: url, sharing: sharer.busy) { sharer.share(clip, host: host) }
+                    ClipPlayer(url: url, sharing: sharer.busy) { sharer.share([clip], host: host) }
                 } else if let message {
                     VStack(spacing: 12) {
                         Text(message).multilineTextAlignment(.center)
