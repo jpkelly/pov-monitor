@@ -379,4 +379,9 @@ extension CameraAPI {
         guard freeMiB >= 0, bitsPerSecond > 0 else { return nil }
         return Int(Double(freeMiB) * 1_048_576 * 8 / Double(bitsPerSecond) / 60)
     }
+
+    static func timeLeftText(minutes: Int) -> String {
+        guard minutes >= 60 else { return "~\(max(0, minutes)) min" }
+        return minutes % 60 == 0 ? "~\(minutes / 60) h" : "~\(minutes / 60) h \(minutes % 60) min"
+    }
 }

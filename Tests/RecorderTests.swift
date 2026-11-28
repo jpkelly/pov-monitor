@@ -463,6 +463,7 @@ final class RecorderTests: XCTestCase {
         XCTAssertEqual(LocalFeeds.address("rtsp://10.0.0.169:8554/sub/av", on: "170.128.88.1")?.absoluteString,
                        "rtsp://170.128.88.1:8554/sub/av")
         XCTAssertEqual(CameraAPI.minutesRemaining(freeMiB: 1200, bitsPerSecond: 12_000_000), 13)
+        XCTAssertEqual([0, 42, 60, 1406].map(CameraAPI.timeLeftText), ["~0 min", "~42 min", "~1 h", "~23 h 26 min"])
     }
 
     func testExposureChangePreservesOtherCameraSettings() async throws {
@@ -746,5 +747,127 @@ final class RecorderTests: XCTestCase {
         await recorder.setRecording(false, on: "camera.test")
         XCTAssertTrue(recorder.card?.isReady == true)
         XCTAssertEqual(commands, [1, 0])
+    }
+
+    nonisolated private static func speedCard(_ state: Int, write: Double, read: Double, enable: Int = 0) -> String {
+        #"{"status":"00000","data":[{"index":"sdcard_0","status":0,"enable":\#(enable),"storageInfo":{"index":1,"status":1,"#
+            + #""freespace":122025,"speed_test_status":\#(state),"write_speed":\#(write),"read_speed":\#(read)}}]}"#
+    }
+
+    func testDecodesCapturedCardSpeedAndOlderRepliesWithoutIt() throws {
+        // Captured from a POVZoom after a completed speed test.
+        let captured = #"{"rsp":"succeed","status":"00000","data":[{"index":"sdcard_0","name":"SD CARD","enable":0,"storage_id":0,"status":0,"curr_file_name":"","duration":0,"storageInfo":{"name":"TF","index":0,"mount_path":"/mnt/sdcard","status":1,"totalspace":122038,"freespace":122025,"usagespace":13,"file_system":2,"record_path":"/DCIM/POVZoom","speed_test_status":2,"write_speed":63.47551955506199,"read_speed":265.4103908168005}}]}"#
+        struct Reply: Decodable { let data: [SDRecording] }
+        let card = try XCTUnwrap(JSONDecoder().decode(Reply.self, from: Data(captured.utf8)).data.first)
+        XCTAssertTrue(card.isReady)
+        XCTAssertEqual(card.storageInfo?.index, 0)
+        XCTAssertEqual(card.storageInfo?.speed, .measured(write: 63.47551955506199, read: 265.4103908168005))
+        XCTAssertEqual(card.storageInfo?.fileSystemName, "exFAT")
+        XCTAssertEqual(card.storageInfo?.sizeText, "119.2 GiB")
+        let older = try JSONDecoder().decode(SDRecording.Storage.self, from: Data(#"{"status":1,"freespace":12000}"#.utf8))
+        XCTAssertEqual(older.speed, .untested)
+        XCTAssertNil(older.fileSystemName)
+        XCTAssertNil(older.sizeText)
+        XCTAssertEqual(SDRecording.Storage(status: 1, freespace: 0, speed_test_status: 1).speed, .testing)
+        XCTAssertEqual(SDRecording.Storage(status: 1, freespace: 0, speed_test_status: 3).speed, .failed)
+    }
+
+    func testCardFileSystemNamesMatchCameraCodes() {
+        let names = [0, 1, 2, 3, 8, 9].map { SDRecording.Storage(status: 1, freespace: 0, file_system: $0).fileSystemName }
+        XCTAssertEqual(names, [nil, "FAT32", "exFAT", "NTFS", "ext4", "Type 9"])
+    }
+
+    func testCardSpeedRatingMatchesCameraThresholds() {
+        XCTAssertEqual(CardSpeed.rating(write: 9.99), .tooSlow)
+        XCTAssertEqual(CardSpeed.rating(write: 10), .usable)
+        XCTAssertEqual(CardSpeed.rating(write: 20), .usable)
+        XCTAssertEqual(CardSpeed.rating(write: 20.01), .recommended)
+    }
+
+    func testCardSpeedTestStartsOnListedCardAndIgnoresPreviousResult() async throws {
+        // The camera keeps the previous numbers while testing, as captured from a POVZoom.
+        // A test that finishes between polls is recognized by its changed numbers.
+        for sawTest in [true, false] {
+            var started = 0
+            var pollsAfterStart = 0
+            let session = stub { request in
+                if request.url?.path == "/storage" {
+                    XCTAssertEqual(request.url?.query?.contains("setinfo"), true)
+                    let body = try Self.body(request)
+                    XCTAssertEqual(body["group"] as? String, "test_storage_speed")
+                    XCTAssertEqual((body["data"] as? CameraFields)?["storage_id"] as? Int, 1)
+                    started += 1
+                    return #"{"rsp":"succeed","status":"00000"}"#
+                }
+                guard started > 0 else { return Self.speedCard(2, write: 63.5, read: 265.4) }
+                pollsAfterStart += 1
+                if sawTest && pollsAfterStart < 3 { return Self.speedCard(1, write: 63.5, read: 265.4) }
+                return Self.speedCard(2, write: 71.4, read: 260.4)
+            }
+            let result = try await CameraAPI(host: "camera.test", session: session).testCardSpeed(poll: .milliseconds(1))
+            XCTAssertEqual(result, .measured(write: 71.4, read: 260.4))
+            XCTAssertEqual(started, 1)
+            XCTAssertEqual(pollsAfterStart, sawTest ? 3 : 1)
+        }
+    }
+
+    func testCardSpeedTestWaitsForANewResultAndReportsFailure() async throws {
+        // An unchanged previous result never counts as the new one.
+        var session = stub { request in
+            request.url?.path == "/storage" ? #"{"rsp":"succeed","status":"00000"}"# : Self.speedCard(2, write: 63.5, read: 265.4)
+        }
+        do {
+            _ = try await CameraAPI(host: "camera.test", session: session)
+                .testCardSpeed(poll: .milliseconds(1), timeout: .milliseconds(30))
+            XCTFail("An unchanged result was accepted")
+        } catch let error as CardSpeedTestError { XCTAssertEqual(error, .noResult) }
+
+        var polls = 0
+        session = stub { request in
+            if request.url?.path == "/storage" { return #"{"rsp":"succeed","status":"00000"}"# }
+            polls += 1
+            return Self.speedCard(polls < 3 ? (polls == 1 ? 0 : 1) : 3, write: 0, read: 0)
+        }
+        do {
+            _ = try await CameraAPI(host: "camera.test", session: session).testCardSpeed(poll: .milliseconds(1))
+            XCTFail("A failed test was reported as a result")
+        } catch let error as CardSpeedTestError { XCTAssertEqual(error, .failed) }
+    }
+
+    func testDownloadsAFinishedClipNamedAfterItAndRefusesAnOpenOne() async throws {
+        var clip = SDClip(filename: "take.mp4", file_url: "files/sdcard/DCIM/POVZoom/take.mp4",
+                          start_time: nil, duration: 3, file_size: 1)
+        let session = stub { request in
+            XCTAssertEqual(request.url?.port, 8080)
+            XCTAssertEqual(request.url?.path, "/files/sdcard/DCIM/POVZoom/take.mp4")
+            return "clip bytes"
+        }
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let api = CameraAPI(host: "camera.test", session: session)
+        let file = try await api.download(clip, to: folder)
+        XCTAssertEqual(file.deletingLastPathComponent().standardizedFileURL, folder.standardizedFileURL)
+        XCTAssertEqual(file.lastPathComponent, "take.mp4")
+        XCTAssertEqual(try String(contentsOf: file), "clip bytes")
+
+        clip.end_time = "0000-00-00 00:00:00"
+        do {
+            _ = try await api.download(clip, to: folder)
+            XCTFail("A clip still being written was downloaded")
+        } catch is ClipDownloadError {}
+    }
+
+    func testCardSpeedTestNeverStartsWhileRecording() async throws {
+        var started = false
+        let session = stub { request in
+            if request.url?.path == "/storage" { started = true }
+            return Self.speedCard(0, write: 0, read: 0, enable: 1)
+        }
+        do {
+            _ = try await CameraAPI(host: "camera.test", session: session).testCardSpeed(poll: .milliseconds(1))
+            XCTFail("The test started during a recording")
+        } catch let error as CardSpeedTestError { XCTAssertEqual(error, .unavailable) }
+        XCTAssertFalse(started)
     }
 }

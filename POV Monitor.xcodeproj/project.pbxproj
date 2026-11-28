@@ -17,6 +17,7 @@
 		67F44660C4D6942F76FAD535 /* CameraAPI.swift in Sources */ = {isa = PBXBuildFile; fileRef = B12AA6662672387360ADB539 /* CameraAPI.swift */; };
 		71E496FB0E8862C3C471D7B9 /* CameraControlPanel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 298585C8178FBD36E4AEC69C /* CameraControlPanel.swift */; };
 		79A2E5BB88578827968F6032 /* AudioMeter.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3E2BEAFE7B5D0DDCCC35A11A /* AudioMeter.swift */; };
+		7C1DAD194128551935D57F20 /* ClipRepair.swift in Sources */ = {isa = PBXBuildFile; fileRef = 85EC9524950B8BA89C17981A /* ClipRepair.swift */; };
 		7F18784368203C0AE890AA99 /* CameraNetwork.swift in Sources */ = {isa = PBXBuildFile; fileRef = F7A11AF90ED07B22FD642ACB /* CameraNetwork.swift */; };
 		847C583770171829F6CA69E3 /* MonitorView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6707A448EA334C98F6C1FFA6 /* MonitorView.swift */; };
 		8868C693973DE5504428221D /* AppIcon60@3x.png in Resources */ = {isa = PBXBuildFile; fileRef = 7EAF3A70F96E2FFD395016CF /* AppIcon60@3x.png */; };
@@ -71,6 +72,7 @@
 		7EAF3A70F96E2FFD395016CF /* AppIcon60@3x.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = "AppIcon60@3x.png"; sourceTree = "<group>"; };
 		8084589E981DF5D12F79BC37 /* AppIcon60@2x.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = "AppIcon60@2x.png"; sourceTree = "<group>"; };
 		8422195D74DB3F2BAC832E39 /* ProfileExpiration.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProfileExpiration.swift; sourceTree = "<group>"; };
+		85EC9524950B8BA89C17981A /* ClipRepair.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ClipRepair.swift; sourceTree = "<group>"; };
 		8D067727ADD1B60B179D5468 /* StreamingSettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StreamingSettingsView.swift; sourceTree = "<group>"; };
 		939BF665C283BF5AA5397008 /* POVMonitorApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = POVMonitorApp.swift; sourceTree = "<group>"; };
 		9A0BD7BA92E073D5D2E6EF94 /* ClipsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ClipsView.swift; sourceTree = "<group>"; };
@@ -160,6 +162,7 @@
 				1C55DC1D68350E908FFE10F5 /* CameraAudioReading.swift */,
 				F7A11AF90ED07B22FD642ACB /* CameraNetwork.swift */,
 				B12D1212337D609D9F31CE8E /* CameraSettings.swift */,
+				85EC9524950B8BA89C17981A /* ClipRepair.swift */,
 				2AF67CB3B13AD572D89DDA2D /* LensControl.swift */,
 				20094C8E39E4CAF1E501A229 /* LensMonitor.swift */,
 				C4E373ADEF968D582A97FB5F /* LensScale.swift */,
@@ -254,6 +257,7 @@
 				7F18784368203C0AE890AA99 /* CameraNetwork.swift in Sources */,
 				FB3501E9183D8FBBA4BC6C52 /* CameraNetworkSettingsView.swift in Sources */,
 				C9B308EC0DBD2BC6C61776C9 /* CameraSettings.swift in Sources */,
+				7C1DAD194128551935D57F20 /* ClipRepair.swift in Sources */,
 				52260892832E3E89C060726C /* ClipsView.swift in Sources */,
 				37934CDE86198DF8ACA33069 /* GeneralSettingsView.swift in Sources */,
 				D9A63E6D294CCD78D998731E /* LensControl.swift in Sources */,
@@ -280,7 +284,7 @@
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_IDENTITY = "iPhone Developer";
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 17;
+				CURRENT_PROJECT_VERSION = 18;
 				DEVELOPMENT_TEAM = UFWV49P4TN;
 				FRAMEWORK_SEARCH_PATHS = (
 					"$(inherited)",
@@ -291,7 +295,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 1.7;
+				MARKETING_VERSION = 1.8;
 				PRODUCT_BUNDLE_IDENTIFIER = "studio.povzoom.POVMonitor.$(DEVELOPMENT_TEAM)";
 				SDKROOT = iphoneos;
 				SUPPORTS_MACCATALYST = NO;
@@ -370,7 +374,7 @@
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_IDENTITY = "iPhone Developer";
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 17;
+				CURRENT_PROJECT_VERSION = 18;
 				DEVELOPMENT_TEAM = UFWV49P4TN;
 				FRAMEWORK_SEARCH_PATHS = (
 					"$(inherited)",
@@ -381,7 +385,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 1.7;
+				MARKETING_VERSION = 1.8;
 				PRODUCT_BUNDLE_IDENTIFIER = studio.povzoom.POVMonitor;
 				SDKROOT = iphoneos;
 				SUPPORTS_MACCATALYST = NO;

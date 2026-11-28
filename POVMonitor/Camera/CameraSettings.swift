@@ -176,6 +176,85 @@ extension CameraAPI {
     }
 }
 
+struct ClipDownloadError: LocalizedError {
+    let errorDescription: String?
+}
+
+extension CameraAPI {
+    /// Downloads a clip into `folder`, named after the clip, and reports progress from 0 to 1.
+    func download(_ clip: SDClip, to folder: URL,
+                  progress: @escaping (Double) -> Void = { _ in }) async throws -> URL {
+        guard clip.hasEnded, let source = clip.playbackURL(host: host) else {
+            throw ClipDownloadError(errorDescription: "This clip isn’t available to download yet.")
+        }
+        let destination = folder.appendingPathComponent(source.lastPathComponent)
+        var request = URLRequest(url: source, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 30)
+        request.allowsCellularAccess = false
+        let transfer = Transfer()
+        return try await withTaskCancellationHandler {
+            try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<URL, Error>) in
+                let task = session.downloadTask(with: request) { temporary, response, error in
+                    transfer.finish()
+                    do {
+                        if let error { throw error }
+                        guard let temporary, let reply = response as? HTTPURLResponse, reply.statusCode == 200 else {
+                            throw ClipDownloadError(errorDescription: "The camera didn’t send the clip.")
+                        }
+                        let size = (try? temporary.resourceValues(forKeys: [.fileSizeKey]).fileSize).map(Int64.init) ?? -1
+                        if reply.expectedContentLength > 0 && size != reply.expectedContentLength {
+                            throw ClipDownloadError(errorDescription: "The download ended early. Try again.")
+                        }
+                        try? FileManager.default.removeItem(at: destination)
+                        try FileManager.default.moveItem(at: temporary, to: destination)
+                        continuation.resume(returning: destination)
+                    } catch {
+                        continuation.resume(throwing: error)
+                    }
+                }
+                transfer.start(task, progress: progress)
+            }
+        } onCancel: {
+            transfer.cancel()
+        }
+    }
+}
+
+/// Holds a download task so cancellation can reach it, and reports whole-percent progress.
+private final class Transfer: @unchecked Sendable {
+    private let lock = NSLock()
+    private var task: URLSessionDownloadTask?
+    private var observation: NSKeyValueObservation?
+    private var cancelled = false
+
+    func start(_ task: URLSessionDownloadTask, progress: @escaping (Double) -> Void) {
+        lock.lock()
+        defer { lock.unlock() }
+        self.task = task
+        var reported = -1
+        observation = task.progress.observe(\.fractionCompleted) { value, _ in
+            let percent = Int(value.fractionCompleted * 100)
+            guard percent != reported else { return }
+            reported = percent
+            progress(Double(percent) / 100)
+        }
+        if cancelled { task.cancel() } else { task.resume() }
+    }
+
+    func cancel() {
+        lock.lock()
+        defer { lock.unlock() }
+        cancelled = true
+        task?.cancel()
+    }
+
+    func finish() {
+        lock.lock()
+        defer { lock.unlock() }
+        observation?.invalidate()
+        observation = nil
+    }
+}
+
 private enum ClipDeletionError: LocalizedError {
     case noCard, recording
 

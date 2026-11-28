@@ -11,6 +11,34 @@ struct SDRecording: Decodable, Equatable {
     struct Storage: Decodable, Equatable {
         let status: Int?
         let freespace: Int?
+        var index: Int? = nil
+        var totalspace: Int? = nil
+        var file_system: Int? = nil
+        var speed_test_status: Int? = nil
+        var write_speed: Double? = nil
+        var read_speed: Double? = nil
+
+        /// The file system codes used by the POVZoom web interface.
+        var fileSystemName: String? {
+            guard let file_system, file_system > 0 else { return nil }
+            let names = ["FAT32", "exFAT", "NTFS", "CIFS", "NFS", "ext2", "ext3", "ext4"]
+            return file_system <= names.count ? names[file_system - 1] : "Type \(file_system)"
+        }
+
+        /// The camera reports space in MiB.
+        var sizeText: String? {
+            guard let totalspace, totalspace > 0 else { return nil }
+            return String(format: "%.1f GiB", Double(totalspace) / 1024)
+        }
+
+        var speed: CardSpeed {
+            switch speed_test_status {
+            case nil, 0: return .untested
+            case 1: return .testing
+            case 3: return .failed
+            default: return .measured(write: write_speed ?? 0, read: read_speed ?? 0)
+            }
+        }
 
         var problem: String? {
             switch status {
@@ -134,5 +162,65 @@ struct CameraAPI {
             throw Failure.unexpectedResponse
         }
         return data
+    }
+}
+
+/// The camera's SD card speed test result, kept by the camera for the inserted card.
+enum CardSpeed: Equatable {
+    case untested, testing, failed
+    case measured(write: Double, read: Double)
+
+    enum Rating { case tooSlow, usable, recommended }
+
+    /// The POVZoom web interface grades write speed in MB/s: below 10 is unusable for recording,
+    /// 10 to 20 is usable, and above 20 is recommended.
+    static func rating(write: Double) -> Rating {
+        write < 10 ? .tooSlow : (write <= 20 ? .usable : .recommended)
+    }
+}
+
+enum CardSpeedTestError: LocalizedError, Equatable {
+    case unavailable, failed, noResult
+
+    var errorDescription: String? {
+        switch self {
+        case .unavailable: return "The SD card must be ready and not recording to test its speed."
+        case .failed: return "The camera couldn’t complete the speed test."
+        case .noResult: return "The camera didn’t report a result. Check the SD card and try again."
+        }
+    }
+}
+
+extension CameraAPI {
+    /// Starts the camera's SD card speed test and waits for the camera to report the result.
+    /// The camera keeps the previous result while it tests, so a result counts only after the
+    /// test was observed running or the reported speeds changed.
+    func testCardSpeed(poll interval: Duration = .milliseconds(500),
+                       timeout: Duration = .seconds(90)) async throws -> CardSpeed {
+        guard let card = try await readCard(), card.isReady, let storage = card.storageInfo,
+              storage.speed != .testing else { throw CardSpeedTestError.unavailable }
+        _ = try await json(path: "/storage", setting: true,
+                           body: ["group": "test_storage_speed", "data": ["storage_id": storage.index ?? 0]])
+        let deadline = ContinuousClock.now.advanced(by: timeout)
+        var sawTest = false
+        while ContinuousClock.now < deadline {
+            try await Task.sleep(for: interval)
+            guard let current = try await readCard()?.storageInfo, current.status != 0 else {
+                throw CardSpeedTestError.failed
+            }
+            switch current.speed {
+            case .testing:
+                sawTest = true
+            case .measured where sawTest || current.speed != storage.speed:
+                return current.speed
+            case .failed where sawTest || storage.speed != .failed:
+                throw CardSpeedTestError.failed
+            case .untested where sawTest:
+                throw CardSpeedTestError.failed
+            default:
+                break
+            }
+        }
+        throw CardSpeedTestError.noResult
     }
 }

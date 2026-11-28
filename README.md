@@ -12,7 +12,7 @@ The green LIVE indicator requires displayed video frames. SD-card status comes f
 
 ## Use the monitor
 
-The SD card status and free space appear above the preview. Tap the picture to enter or leave full screen. Record starts and stops an SD-card recording. When overlays are visible, the elapsed timer occupies the top-right corner during a take. A leading ~ means the camera omitted its elapsed time and the app is timing from its first observation. A red border frames the preview while the camera confirms a recording. Turn it off under **Settings → Preview overlays**.
+The SD card status, free space, and estimated recording time left appear above the preview. The estimate uses the bitrates of the main encoder and audio. With **Settings → Low space warning** on, an orange warning replaces them when the time left reaches the chosen limit. Tap the picture to enter or leave full screen. Record starts and stops an SD-card recording. When overlays are visible, the elapsed timer occupies the top-right corner during a take. A leading ~ means the camera omitted its elapsed time and the app is timing from its first observation. A red border frames the preview while the camera confirms a recording. Turn it off under **Settings → Preview overlays**.
 
 The stereo meters on the left show −60 to 0 dBFS. A white line holds the highest reading on each channel for two seconds. **… → Show overlays** hides or shows the preview badges, expand icon, and meters. **Audio → Show audio meters** sets whether meters appear when overlays are on. The app remembers both preferences.
 
@@ -22,13 +22,19 @@ Exposure has automatic and manual modes, shutter priority, gain, and exposure co
 
 In Video, **HDMI/SDI output** sets the wired video format, such as 2160p30. **Recording resolution** sets the pixel dimensions of new SD clips and the main RTSP stream. The app requests a fixed resolution and reads it back from the camera. Frame rate, codec, and bitrate also belong to the main encoder. Output format determines the available recording resolutions and frame rates. These settings are locked during recording.
 
-Use the **Play Last Take** playback icon to the right of Record to open the newest completed clip. Open **… → SD card clips** to browse and play recordings directly from the camera. Swipe all the way left on a clip to delete it immediately. A shorter swipe reveals the same **Delete** action. To delete several clips, tap **Select**, choose clips across any pages, then tap **Delete** and confirm the count. Touching and holding a clip also offers deletion with a filename confirmation. Pull down to refresh. **… → About** shows the installed version and remaining days from the app’s embedded signing profile.
+Use the **Play Last Take** playback icon to the right of Record to open the newest completed clip. Open **… → SD card clips** to browse and play recordings directly from the camera. Swipe all the way left on a clip to delete it immediately. A shorter swipe reveals the same **Delete** action. To delete several clips, tap **Select**, choose clips across any pages, then tap **Delete** and confirm the count. Touching and holding a clip also offers deletion with a filename confirmation. Pull down to refresh.
+
+To share a clip, swipe right on it, touch and hold it, or tap the share icon while it plays, including in **Play Last Take**. The app downloads the clip over Wi-Fi and shows its progress, then opens the share sheet for Save Video, Save to Files or AirDrop. The phone needs enough free space for the whole clip. Some POVZoom recordings declare a media length that stops short of the clip’s index, so Photos and QuickTime refuse them. The app corrects the downloaded copy and leaves the clip on the card unchanged. A clip the camera didn’t finish writing can still be shared, but other apps may not open it. The app deletes its copy when sharing ends.
+
+**… → About** shows the installed version and remaining days from the app’s embedded signing profile.
 
 ## Settings
 
-Open **… → Settings** for connection tests, preview quality, headphone monitoring, display sleep, confirmed recording haptics, a low-space warning, and LIVE and timer overlays. The connection test reports camera control, displayed frames, and SD-card state independently. Camera info includes firmware and a copyable diagnostic summary. App signing details are under About.
+Open **… → Settings** for connection tests, preview quality, headphone monitoring, display sleep, confirmed recording haptics, a low-space warning, SD card details and a speed test, and LIVE and timer overlays. The connection test reports camera control, displayed frames, and SD-card state independently. Camera info includes firmware and a copyable diagnostic summary. App signing details are under About.
 
 Under **Camera tally light**, **Red while recording** lights the camera’s front LED red once the camera confirms an SD recording. **Green while connected** shows green while POV Monitor is on screen and connected. Green switches off when you leave the app, including from the app switcher. Red stays on while the camera keeps recording. The app sets the LED only while it is open and connected. These options put the camera’s tally in Manual mode, which replaces NDI tally. The camera’s own Recorder tally mode does not light the LED on POVZoom firmware 2.0.
+
+**SD card** shows the inserted card’s format, such as exFAT or FAT32, and its size. **Test card speed** has the camera write and read back a test file, which takes a few seconds. The result shows write and read speed in MB/s. The camera needs at least 10 MB/s write speed to record and recommends 20 MB/s. The app shows the camera’s most recent result when Settings opens. After changing cards, run the test again. The test is unavailable while the camera records. Outgoing streams can lower the result.
 
 **Streaming** lists the camera’s RTSP endpoints with copy buttons. Tap **RTSP Main** to edit the encoder shared by SD recordings and Full detail preview. Tap **RTSP Sub** for the Fast preview encoder. The camera’s output and NDI mode determine the available resolutions, frame rates, codecs and bitrates.
 

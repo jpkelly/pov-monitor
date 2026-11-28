@@ -28,6 +28,8 @@
 	</array>
 	<key>NSLocalNetworkUsageDescription</key>
 	<string>Connect to your POVZoom to show live video and control recording on its SD card.</string>
+	<key>NSPhotoLibraryAddUsageDescription</key>
+	<string>Save clips you share from the camera’s SD card to your photo library.</string>
 	<key>NSAppTransportSecurity</key>
 	<dict>
 		<key>NSAllowsLocalNetworking</key>
