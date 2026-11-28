@@ -6,6 +6,136 @@ private struct ClipDeletionPrompt: Identifiable {
     let clips: [SDClip]
 }
 
+/// Downloads a clip to a temporary folder, repairs the copy if needed, and offers it to the
+/// share sheet. The copy is deleted when sharing ends.
+@MainActor
+final class ClipSharer: ObservableObject {
+    struct Download: Identifiable { let id = UUID(); let url: URL }
+    enum Prompt: Identifiable {
+        case failed(String), incomplete(Download)
+        var id: String {
+            switch self {
+            case .failed(let message): return message
+            case .incomplete(let download): return download.id.uuidString
+            }
+        }
+    }
+
+    @Published private(set) var busy = false
+    @Published private(set) var progress: Double?
+    @Published private(set) var filename = ""
+    @Published var ready: Download?
+    @Published var prompt: Prompt?
+    private var work: Task<Void, Never>?
+
+    // Each sharer owns its folder, so a cancelled download can't remove a newer one.
+    private let folder = FileManager.default.temporaryDirectory
+        .appendingPathComponent("Shared clips", isDirectory: true)
+        .appendingPathComponent(UUID().uuidString, isDirectory: true)
+
+    func share(_ clip: SDClip, host: String) {
+        guard !busy else { return }
+        busy = true
+        filename = clip.filename
+        progress = 0
+        work = Task {
+            defer { progress = nil; work = nil }
+            do {
+                let folder = self.folder
+                try? FileManager.default.removeItem(at: folder)
+                try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+                // The camera lists sizes in MiB. Keep 500 MB spare for the system.
+                if let mib = clip.file_size,
+                   let free = try? folder.resourceValues(forKeys: [.volumeAvailableCapacityForImportantUsageKey])
+                    .volumeAvailableCapacityForImportantUsage,
+                   Int64(mib) * 1_048_576 + 500_000_000 > free {
+                    throw ClipDownloadError(errorDescription: String(format: "It needs about %.1f GB free on this iPhone.",
+                                                                     Double(mib) * 1_048_576 / 1e9 + 0.5))
+                }
+                let file = try await CameraAPI(host: host).download(clip, to: folder) { value in
+                    Task { @MainActor [weak self] in if self?.progress != nil { self?.progress = value } }
+                }
+                try Task.checkCancellation()
+                let outcome = try await Task.detached(priority: .userInitiated) { try ClipRepair.repair(fileAt: file) }.value
+                try Task.checkCancellation()
+                if outcome == .unrepairable { prompt = .incomplete(Download(url: file)) }
+                else { ready = Download(url: file) }
+            } catch {
+                finish()
+                if !(error is CancellationError) && (error as? URLError)?.code != .cancelled {
+                    prompt = .failed("\(clip.filename) couldn’t be downloaded. \(error.localizedDescription)")
+                }
+            }
+        }
+    }
+
+    func present(_ download: Download) { ready = download }
+
+    func cancel() { work?.cancel() }
+
+    /// Ends sharing and deletes the downloaded copy.
+    func finish() {
+        ready = nil
+        busy = false
+        try? FileManager.default.removeItem(at: folder)
+    }
+}
+
+private struct ActivityView: UIViewControllerRepresentable {
+    let url: URL
+    let completion: () -> Void
+
+    func makeUIViewController(context: Context) -> UIActivityViewController {
+        let controller = UIActivityViewController(activityItems: [url], applicationActivities: nil)
+        controller.completionWithItemsHandler = { _, _, _, _ in completion() }
+        return controller
+    }
+
+    func updateUIViewController(_ controller: UIActivityViewController, context: Context) {}
+}
+
+private struct ClipSharing: ViewModifier {
+    @ObservedObject var sharer: ClipSharer
+
+    func body(content: Content) -> some View {
+        content
+            .safeAreaInset(edge: .bottom) {
+                if let progress = sharer.progress {
+                    HStack(spacing: 12) {
+                        ProgressView(value: progress) {
+                            Text("Downloading \(sharer.filename)").font(.caption).lineLimit(1).truncationMode(.middle)
+                        } currentValueLabel: {
+                            Text("\(Int(progress * 100))%").font(.caption2).monospacedDigit()
+                        }
+                        Button("Cancel") { sharer.cancel() }
+                    }
+                    .padding(.horizontal)
+                    .padding(.vertical, 10)
+                    .background(.bar)
+                }
+            }
+            .sheet(item: $sharer.ready, onDismiss: { sharer.finish() }) { download in
+                ActivityView(url: download.url) { sharer.finish() }
+                    .presentationDetents([.medium, .large])
+                    .ignoresSafeArea()
+            }
+            .alert(item: $sharer.prompt) { prompt in
+                switch prompt {
+                case .failed(let message):
+                    return Alert(title: Text("Couldn’t share the clip"), message: Text(message))
+                case .incomplete(let download):
+                    return Alert(title: Text("This clip looks incomplete"),
+                                 message: Text("The camera didn’t finish writing it, so other apps may not open it."),
+                                 primaryButton: .default(Text("Share Anyway")) {
+                                     // Let the alert finish dismissing before presenting the share sheet.
+                                     Task { try? await Task.sleep(for: .milliseconds(400)); sharer.present(download) }
+                                 },
+                                 secondaryButton: .cancel { sharer.finish() })
+                }
+            }
+    }
+}
+
 struct ClipsView: View {
     let host: String
     @Environment(\.dismiss) private var dismiss
@@ -19,6 +149,7 @@ struct ClipsView: View {
     @State private var confirmation: ClipDeletionPrompt?
     @State private var deletionProgress: String?
     @State private var deletionNotice: String?
+    @StateObject private var sharer = ClipSharer()
 
     var body: some View {
         NavigationStack {
@@ -50,7 +181,19 @@ struct ClipsView: View {
                                         }.tint(.red)
                                     }
                                 }
+                                .swipeActions(edge: .leading) {
+                                    if clip.hasEnded && !sharer.busy {
+                                        Button { sharer.share(clip, host: host) } label: {
+                                            Label("Share", systemImage: "square.and.arrow.up")
+                                        }.tint(.blue)
+                                    }
+                                }
                                 .contextMenu {
+                                    if clip.hasEnded && !sharer.busy {
+                                        Button { sharer.share(clip, host: host) } label: {
+                                            Label("Share…", systemImage: "square.and.arrow.up")
+                                        }
+                                    }
                                     if clip.hasEnded && !loading {
                                         Button(role: .destructive) {
                                             confirmation = ClipDeletionPrompt(clips: [clip])
@@ -104,14 +247,17 @@ struct ClipsView: View {
                              secondaryButton: .cancel())
             }
         }
-        .interactiveDismissDisabled(deletionProgress != nil)
+        .modifier(ClipSharing(sharer: sharer))
+        .interactiveDismissDisabled(deletionProgress != nil || sharer.progress != nil)
+        .onDisappear { sharer.cancel(); sharer.finish() }
     }
 
     @ViewBuilder
     private func clipRow(_ clip: SDClip) -> some View {
         if let url = clip.playbackURL(host: host) {
             NavigationLink {
-                ClipPlayer(url: url).navigationTitle(clip.filename).navigationBarTitleDisplayMode(.inline)
+                ClipPlayer(url: url, sharing: sharer.busy, share: clip.hasEnded ? { sharer.share(clip, host: host) } : nil)
+                    .navigationTitle(clip.filename).navigationBarTitleDisplayMode(.inline)
             } label: { clipLabel(clip) }
         } else { clipLabel(clip) }
     }
@@ -219,12 +365,13 @@ struct LastTakeView: View {
     @State private var clip: SDClip?
     @State private var message: String?
     @State private var attempt = 0
+    @StateObject private var sharer = ClipSharer()
 
     var body: some View {
         NavigationStack {
             Group {
                 if let clip, let url = clip.playbackURL(host: host) {
-                    ClipPlayer(url: url)
+                    ClipPlayer(url: url, sharing: sharer.busy) { sharer.share(clip, host: host) }
                 } else if let message {
                     VStack(spacing: 12) {
                         Text(message).multilineTextAlignment(.center)
@@ -249,11 +396,16 @@ struct LastTakeView: View {
                 }
             }
         }
+        .modifier(ClipSharing(sharer: sharer))
+        .interactiveDismissDisabled(sharer.progress != nil)
+        .onDisappear { sharer.cancel(); sharer.finish() }
     }
 }
 
 private struct ClipPlayer: View {
     let url: URL
+    var sharing = false
+    var share: (() -> Void)?
     @State private var player: AVPlayer?
     @State private var failure: String?
     @State private var observation: NSKeyValueObservation?
@@ -266,6 +418,13 @@ private struct ClipPlayer: View {
                     Button("Retry playback") { start() }
                 }.padding()
             } else if let player { VideoPlayer(player: player) }
+        }
+        .toolbar {
+            if let share {
+                ToolbarItem(placement: .primaryAction) {
+                    Button(action: share) { Label("Share", systemImage: "square.and.arrow.up") }.disabled(sharing)
+                }
+            }
         }
         .onAppear { start() }
         .onDisappear { observation = nil; player?.pause(); player = nil }

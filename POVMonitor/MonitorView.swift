@@ -28,6 +28,7 @@ struct MonitorView: View {
     @AppStorage("recordHaptics") private var recordHaptics = false
     @AppStorage("lowSpaceMinutes") private var lowSpaceMinutes = 0
     @State private var bitsPerSecond: Int?
+    @State private var encoderRevision = 0
     @State private var rtspPort = 554
     @State private var moreOpen = false
     @Environment(\.scenePhase) private var scene
@@ -83,7 +84,9 @@ struct MonitorView: View {
                     .frame(maxWidth: .infinity, maxHeight: expanded ? .infinity : nil)
                     CameraControlPanel(host: host, monitoring: awake && !expanded && !reviewing,
                                        recording: recorder.card?.canStop == true || recorder.pending != nil,
-                                       showAudioMeters: $showAudioMeters)
+                                       showAudioMeters: $showAudioMeters) { tab in
+                        if tab == .video || tab == .audio { encoderRevision += 1 }
+                    }
                         .id(monitorID)
                         .frame(width: expanded ? 0 : (landscape ? min(335, geo.size.width * 0.43) : nil))
                         .frame(maxHeight: expanded ? 0 : .infinity, alignment: .top)
@@ -159,9 +162,10 @@ struct MonitorView: View {
                 rtspPort = feeds.rtsp.first.flatMap { URLComponents(string: $0.url)?.port } ?? 554
             }
         }
-        .task(id: "\(monitorID)-\(lowSpaceMinutes)") {
-            bitsPerSecond = nil
-            guard awake, lowSpaceMinutes > 0 else { return }
+        // Refetch after Video or Audio changes and when a sheet closes, since Streaming settings
+        // can also change the recording bitrate.
+        .task(id: "\(monitorID)-\(sheet == nil)-\(encoderRevision)") {
+            guard awake else { bitsPerSecond = nil; return }
             let api = CameraAPI(host: host)
             while !Task.isCancelled {
                 do {
@@ -319,14 +323,16 @@ struct MonitorView: View {
 
     private var cardStatus: some View {
         HStack(spacing: 6) {
-            Image(systemName: "sdcard").accessibilityHidden(true)
-            Text("SD card")
+            Image(systemName: "sdcard").accessibilityLabel("SD card")
             if let mib = recorder.card?.storageInfo?.freespace {
-                if let rate = bitsPerSecond, let minutes = CameraAPI.minutesRemaining(freeMiB: mib, bitsPerSecond: rate),
-                   lowSpaceMinutes > 0 && minutes <= lowSpaceMinutes {
+                let minutes = bitsPerSecond.flatMap { CameraAPI.minutesRemaining(freeMiB: mib, bitsPerSecond: $0) }
+                if let minutes, lowSpaceMinutes > 0 && minutes <= lowSpaceMinutes {
                     Label("~\(minutes) min left", systemImage: "exclamationmark.triangle.fill").foregroundStyle(.orange)
                 } else {
-                    Text(String(format: "%.1f GiB free", Double(mib) / 1024)).monospacedDigit()
+                    Text(String(format: "%.1f GiB free", Double(mib) / 1024)
+                         + (minutes.map { " · " + CameraAPI.timeLeftText(minutes: $0) } ?? ""))
+                        .monospacedDigit()
+                        .lineLimit(1).minimumScaleFactor(0.8)
                 }
             }
             Spacer(minLength: 4)

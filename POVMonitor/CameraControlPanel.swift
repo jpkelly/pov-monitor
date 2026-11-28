@@ -5,6 +5,8 @@ struct CameraControlPanel: View {
     let monitoring: Bool
     let recording: Bool
     @Binding var showAudioMeters: Bool
+    /// Called after the panel sends a change, including one whose acknowledgement was lost.
+    var didChange: (SettingsTab) -> Void = { _ in }
     @State private var tab = SettingsTab.lens
     @State private var fields: CameraFields = [:]
     @State private var busy = false
@@ -72,7 +74,7 @@ struct CameraControlPanel: View {
         message = nil
         let api = CameraAPI(host: host), currentTab = tab
         Task {
-            defer { busy = false }
+            defer { busy = false; didChange(currentTab) }
             do {
                 try await api.changeSetting(currentTab, key: key, value: value)
                 let updated = try await api.settings(currentTab)

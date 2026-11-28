@@ -27,6 +27,8 @@ struct GeneralSettingsView: View {
     @State private var restarting = false
     @State private var restartMessage: String?
     @State private var copied = false
+    @State private var testingSpeed = false
+    @State private var speedMessage: String?
     private enum Panel: String, Identifiable { case connection, about; var id: Self { self } }
     @State private var panel: Panel?
 
@@ -92,6 +94,35 @@ struct GeneralSettingsView: View {
                         ForEach([5, 10, 15, 30], id: \.self) { Text("\($0) min remaining").tag($0) }
                     }
                 }
+                Section {
+                    let speed = recorder.card?.storageInfo?.speed ?? .untested
+                    let busy = testingSpeed || speed == .testing
+                    if let storage = recorder.card?.storageInfo, storage.status != 0 {
+                        if let format = storage.fileSystemName { LabeledContent("Format", value: format) }
+                        if let size = storage.sizeText { LabeledContent("Size", value: size) }
+                    }
+                    Button { Task { await testCardSpeed() } } label: {
+                        HStack { Text(busy ? "Testing card speed…" : "Test card speed"); if busy { Spacer(); ProgressView() } }
+                    }
+                    .disabled(busy || recorder.card?.isReady != true || recorder.pending != nil)
+                    if !busy, case .measured(let write, let read) = speed {
+                        LabeledContent("Write speed", value: String(format: "%.1f MB/s", write))
+                        LabeledContent("Read speed", value: String(format: "%.1f MB/s", read))
+                        switch CardSpeed.rating(write: write) {
+                        case .tooSlow:
+                            Label("Too slow to record. The camera needs at least 10 MB/s.", systemImage: "exclamationmark.triangle.fill")
+                                .font(.footnote).foregroundStyle(.orange)
+                        case .usable:
+                            Text("Fast enough to record. The camera recommends 20 MB/s or more.").font(.footnote)
+                        case .recommended:
+                            Text("Meets the camera’s 20 MB/s recommendation.").font(.footnote)
+                        }
+                    }
+                    if recorder.card?.canStop == true { Text("Stop recording to test the card.").font(.footnote) }
+                    if let speedMessage { Text(speedMessage).font(.footnote) }
+                } header: { Text("SD card") } footer: {
+                    Text("The camera writes and reads back a test file, which takes a few seconds. Outgoing streams can lower the result.")
+                }
                 Section("Preview overlays") {
                     Toggle("LIVE indicator", isOn: $live)
                     Toggle("Elapsed recording timer", isOn: $elapsed)
@@ -148,6 +179,15 @@ struct GeneralSettingsView: View {
         } catch { controls = error.localizedDescription }
         do { storage = try await api.readCard()?.statusText ?? "No SD card" }
         catch { storage = error.localizedDescription }
+    }
+
+    @MainActor private func testCardSpeed() async {
+        guard !testingSpeed else { return }
+        testingSpeed = true
+        speedMessage = nil
+        defer { testingSpeed = false }
+        do { _ = try await api.testCardSpeed() }
+        catch { if !Task.isCancelled { speedMessage = error.localizedDescription } }
     }
 
     @MainActor private func restart() async {
