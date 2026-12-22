@@ -128,7 +128,41 @@ struct ZoomConfiguration: Equatable {
     }
 }
 
+/// A lens position saved on the camera. The remote's P1 to P3 buttons recall ids 1 to 3.
+struct LensPreset: Equatable, Identifiable {
+    let id: Int
+    /// False for a remote slot that holds no position yet.
+    var saved = true
+
+    enum Operation: Int { case save = 26, recall = 29 }
+
+    /// The camera's saved slots, plus the remote's three slots when they are still empty.
+    static func list(from reply: CameraFields) -> [LensPreset] {
+        let rows = reply["data"] as? [CameraFields] ?? []
+        let saved = Set(rows.compactMap { $0["id"] as? Int })
+        return saved.union(1...3).sorted().map { LensPreset(id: $0, saved: saved.contains($0)) }
+    }
+
+    static func request(_ operation: Operation, id: Int) -> CameraFields {
+        ["group": "ptz", "opt": "control", "opid": operation.rawValue, "data": ["id": id]]
+    }
+}
+
 extension CameraAPI {
+    func lensPresets() async throws -> [LensPreset] {
+        LensPreset.list(from: try await json(path: "/ptz", body: ["group": "ptz", "opt": "get_presets"]))
+    }
+
+    /// Moves zoom, focus and digital crop to the saved position. The camera replies before the lens arrives.
+    func recallPreset(_ id: Int) async throws {
+        _ = try await json(path: "/ptz", setting: true, body: LensPreset.request(.recall, id: id))
+    }
+
+    /// Stores the current zoom, focus and digital crop in the slot, replacing what it held.
+    func savePreset(_ id: Int) async throws {
+        _ = try await json(path: "/ptz", setting: true, body: LensPreset.request(.save, id: id))
+    }
+
     func lensPort() async throws -> Int {
         let reply = try await json(path: "/network", body: ["group": "ports", "opt": "get_ports_info"])
         guard let port = (reply["data"] as? CameraFields)?["visca_tcp"] as? Int, (1...65535).contains(port) else {

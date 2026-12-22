@@ -63,6 +63,30 @@ struct LensControlsView: View {
                 }
                 if mode == 2 { Button("Refocus", action: lens.refocus).buttonStyle(.bordered) }
             }
+            if !lens.presets.isEmpty {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("Presets").font(.subheadline.weight(.semibold))
+                    HStack(spacing: 8) {
+                        ForEach(lens.presets.prefix(6)) { preset in
+                            Button { lens.recall(preset) } label: {
+                                Text("P\(preset.id)").frame(maxWidth: .infinity, minHeight: 30)
+                                    .opacity(preset.saved ? 1 : 0.45)
+                            }
+                            .buttonStyle(.bordered)
+                            .contextMenu {
+                                Button { lens.save(preset) } label: {
+                                    Label("Save Current Position to P\(preset.id)", systemImage: "square.and.arrow.down")
+                                }
+                            }
+                            .accessibilityLabel(preset.saved ? "Recall preset \(preset.id)" : "Preset \(preset.id), empty")
+                        }
+                    }
+                    if let saved = lens.savedPreset {
+                        Text("Saved to P\(saved).").font(.caption).foregroundStyle(.secondary)
+                    }
+                }
+                .padding(.top, 8)
+            }
             if let issue = lens.issue { Text(issue).font(.caption).foregroundStyle(.orange) }
         }
         .disabled(lens.switching)

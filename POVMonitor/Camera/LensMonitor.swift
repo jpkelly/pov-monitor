@@ -9,12 +9,17 @@ final class LensMonitor: ObservableObject {
         case zoomMode(ZoomMode)
         case focusMode(Int)
         case refocus
+        case recall(Int)
+        case save(Int)
     }
 
     @Published private(set) var zoom: ZoomConfiguration?
     @Published private(set) var zoomPosition: Int?
     @Published private(set) var focusPosition: Int?
     @Published private(set) var focusMode: Int?
+    @Published private(set) var presets: [LensPreset] = []
+    /// The slot saved a moment ago, shown briefly as confirmation.
+    @Published private(set) var savedPreset: Int?
     @Published private var configurationIssue: String?
     @Published private var motorIssue: String?
     @Published private var actionIssue: String?
@@ -46,6 +51,8 @@ final class LensMonitor: ObservableObject {
     func chooseZoom(_ mode: ZoomMode) { choose(.zoomMode(mode)) }
     func chooseFocus(_ mode: Int) { choose(.focusMode(mode)) }
     func refocus() { choose(.refocus) }
+    func recall(_ preset: LensPreset) { if preset.saved { choose(.recall(preset.id)) } }
+    func save(_ preset: LensPreset) { choose(.save(preset.id)) }
 
     private func choose(_ action: Action) {
         guard !switching, readPositions else { return }
@@ -61,6 +68,8 @@ final class LensMonitor: ObservableObject {
         zoomPosition = nil
         focusPosition = nil
         focusMode = nil
+        presets = []
+        savedPreset = nil
         configurationIssue = nil
         motorIssue = nil
         actionIssue = nil
@@ -70,13 +79,14 @@ final class LensMonitor: ObservableObject {
         #endif
         let api = CameraAPI(host: host)
         var transport: LensTransport?
-        var nextConfig = 0.0, nextMotor = 0.0, nextAction = 0.0
+        var nextConfig = 0.0, nextMotor = 0.0, nextAction = 0.0, nextPresets = 0.0, savedUntil = 0.0
         while !Task.isCancelled && connectedHost == host {
             let now = ProcessInfo.processInfo.systemUptime
             if refresh {
                 refresh = false
                 nextConfig = 0
                 nextMotor = 0
+                nextPresets = 0
             }
             if !pending.isEmpty && now >= nextAction {
                 let action = pending.removeFirst()
@@ -84,6 +94,11 @@ final class LensMonitor: ObservableObject {
                     try await perform(action, api: api, transport: transport)
                     try Task.checkCancellation()
                     actionIssue = nil
+                    if case .save(let id) = action {
+                        savedPreset = id
+                        savedUntil = ProcessInfo.processInfo.systemUptime + 3
+                        nextPresets = 0
+                    }
                 } catch {
                     guard !Task.isCancelled else { return }
                     actionIssue = error.localizedDescription
@@ -123,6 +138,14 @@ final class LensMonitor: ObservableObject {
                 }
                 nextConfig = ProcessInfo.processInfo.systemUptime + (configurationIssue == nil ? 2 : 4)
                 if pending.isEmpty { switching = false }
+            }
+            if savedPreset != nil && now >= savedUntil { savedPreset = nil }
+            if readPositions && now >= nextPresets {
+                // Presets are optional, so a failed read only hides their buttons.
+                let list = try? await api.lensPresets()
+                guard !Task.isCancelled else { return }
+                if let list { presets = list }
+                nextPresets = list == nil ? ProcessInfo.processInfo.systemUptime + 5 : .infinity
             }
             if readPositions && now >= nextMotor {
                 do {
@@ -175,6 +198,10 @@ final class LensMonitor: ObservableObject {
             try await api.changeSetting(.lens, key: "mode", value: mode)
         case .refocus:
             try await api.changeSetting(.lens, key: "step", value: 25)
+        case .recall(let id):
+            try await api.recallPreset(id)
+        case .save(let id):
+            try await api.savePreset(id)
         case let .move(control, target, selectedMode):
             switch control {
             case .crop:

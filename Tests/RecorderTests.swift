@@ -491,6 +491,30 @@ final class RecorderTests: XCTestCase {
         XCTAssertEqual(writes, 1)
     }
 
+    func testGainLimitChangeWritesNumberAndKeepsExposureMode() async throws {
+        var writes = 0
+        let session = stub { request in
+            if request.url?.query?.contains("getinfo") == true {
+                return #"{"status":"00000","data":{"gain":0,"gain_limit":16,"mode":{"selected_id":0,"mode_list":["Auto","Manual"]}}}"#
+            }
+            let input = try XCTUnwrap(request.httpBodyStream)
+            input.open()
+            defer { input.close() }
+            var bytes = [UInt8](repeating: 0, count: 2048)
+            let count = input.read(&bytes, maxLength: bytes.count)
+            let body = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(bytes.prefix(count))) as? CameraFields)
+            let data = try XCTUnwrap(body["data"] as? CameraFields)
+            XCTAssertEqual(body["opt"] as? String, "set_exposure_info")
+            XCTAssertEqual(data["gain_limit"] as? Int, 6)
+            XCTAssertEqual(data["gain"] as? Int, 0)
+            XCTAssertEqual((data["mode"] as? CameraFields)?["selected_id"] as? Int, 0)
+            writes += 1
+            return #"{"status":"00000","rsp":"succeed"}"#
+        }
+        try await CameraAPI(host: "camera.test", session: session).changeSetting(.exposure, key: "gain_limit", value: 6)
+        XCTAssertEqual(writes, 1)
+    }
+
     func testChangingVideoDuringRecordingNeverSendsEncoderRequest() async throws {
         let session = stub { request in
             XCTAssertEqual(request.url?.path, "/record")

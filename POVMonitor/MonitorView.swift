@@ -28,6 +28,7 @@ struct MonitorView: View {
     @AppStorage("recordHaptics") private var recordHaptics = false
     @AppStorage("lowSpaceMinutes") private var lowSpaceMinutes = 0
     @State private var bitsPerSecond: Int?
+    @State private var cameraAudio: Bool?
     @State private var encoderRevision = 0
     @State private var rtspPort = 554
     @State private var moreOpen = false
@@ -84,7 +85,7 @@ struct MonitorView: View {
                     .frame(maxWidth: .infinity, maxHeight: expanded ? .infinity : nil)
                     CameraControlPanel(host: host, monitoring: awake && !expanded && !reviewing,
                                        recording: recorder.card?.canStop == true || recorder.pending != nil,
-                                       showAudioMeters: $showAudioMeters) { tab in
+                                       cameraAudio: cameraAudio, showAudioMeters: $showAudioMeters) { tab in
                         if tab == .video || tab == .audio { encoderRevision += 1 }
                     }
                         .id(monitorID)
@@ -137,6 +138,7 @@ struct MonitorView: View {
         }
         .onChange(of: monitorID) { _ in
             preview = .connecting
+            cameraAudio = nil
             if !awake { recorder.suspend() }
         }
         .onChange(of: scene) { phase in
@@ -179,6 +181,18 @@ struct MonitorView: View {
                     bitsPerSecond = video.map { $0 + audioRate }
                 } catch { if !Task.isCancelled { bitsPerSecond = nil } }
                 do { try await Task.sleep(for: .seconds(25)) } catch { return }
+            }
+        }
+        // The remote's mic button also switches camera audio, so this is polled.
+        .task(id: "\(monitorID)-\(reviewing)-\(encoderRevision)") {
+            guard awake, !reviewing else { return }
+            let api = CameraAPI(host: host)
+            while !Task.isCancelled {
+                let audio = try? await api.settings(.audio)
+                guard !Task.isCancelled else { return }
+                // A failed read keeps the last known state, so the audio-off warning doesn't blink out.
+                if let on = audio?["switch"] as? Int { cameraAudio = on == 1 }
+                do { try await Task.sleep(for: .seconds(3)) } catch { return }
             }
         }
         .onDisappear { UIApplication.shared.isIdleTimerDisabled = false }
@@ -255,8 +269,18 @@ struct MonitorView: View {
         }
         .aspectRatio(16/9, contentMode: .fit)
         .overlay(alignment: .topTrailing) {
-            if showOverlays {
-                Group {
+            HStack(spacing: 6) {
+                // The audio-off warning stays when the other overlays are hidden.
+                if let cameraAudio, showOverlays || !cameraAudio {
+                    Image(systemName: cameraAudio ? "speaker.wave.2.fill" : "speaker.slash.fill")
+                        .font(.caption2.weight(.bold))
+                        .foregroundStyle(cameraAudio ? .white : .orange)
+                        .padding(.horizontal, 8).padding(.vertical, 5)
+                        .background(.black.opacity(0.65), in: Capsule())
+                        .opacity(recorder.connection == .unreachable ? 0.4 : 1)
+                        .accessibilityLabel(cameraAudio ? "Camera audio on" : "Camera audio off")
+                }
+                if showOverlays {
                     if let clock = recorder.clock, elapsedTimer {
                         HStack(spacing: 5) {
                             Image(systemName: recorder.connection == .unreachable ? "wifi.slash" :
@@ -275,8 +299,8 @@ struct MonitorView: View {
                         .background(.black.opacity(0.65), in: Capsule())
                         .accessibilityLabel("Live video")
                     }
-                }.padding(10)
-            }
+                }
+            }.padding(10)
         }
         .overlay(alignment: .leading) {
             if showOverlays && showAudioMeters && awake && !reviewing {

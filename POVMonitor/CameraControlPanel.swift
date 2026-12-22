@@ -4,6 +4,8 @@ struct CameraControlPanel: View {
     let host: String
     let monitoring: Bool
     let recording: Bool
+    /// The camera's audio switch as last read by the monitor, nil while unknown.
+    var cameraAudio: Bool? = nil
     @Binding var showAudioMeters: Bool
     /// Called after the panel sends a change, including one whose acknowledgement was lost.
     var didChange: (SettingsTab) -> Void = { _ in }
@@ -27,6 +29,8 @@ struct CameraControlPanel: View {
                     .toggleStyle(.switch)
                     .font(.subheadline)
                     .frame(minHeight: 44)
+                    // The iOS 26 and later switch draws wider than its layout slot, and the panel clips at its edge.
+                    .padding(.trailing, 4)
                     .accessibilityHint("Shows the left and right input levels over the preview.")
             }
             ScrollView {
@@ -49,6 +53,11 @@ struct CameraControlPanel: View {
                 }
                 .disabled(busy)
             }
+        }
+        .onChange(of: cameraAudio) { on in
+            // Reload the Audio tab when the switch was changed elsewhere, such as on the remote.
+            guard tab == .audio, !busy, let on, let shown = selected("switch"), (shown == 1) != on else { return }
+            refresh += 1
         }
         .task(id: "\(tab.rawValue)-\(refresh)") {
             fields = [:]
@@ -143,6 +152,8 @@ struct CameraControlPanel: View {
                 choice("Exposure bias", key: "bias", options: (-3...3).map { ($0, $0 > 0 ? "+\($0)" : String($0)) },
                        current: selected("bias"))
             }
+            // The camera picks the gain in these modes. The limit caps it to hold noise down in dim light.
+            level("Gain limit", key: "gain_limit", max: 16)
         }
     }
 

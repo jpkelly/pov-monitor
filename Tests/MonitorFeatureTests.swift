@@ -27,6 +27,26 @@ final class MonitorFeatureTests: XCTestCase {
         XCTAssertTrue(LensScale.focusRange(zoom: 589, actual: 6772).contains(6772))
     }
 
+    func testPresetsListRemoteSlotsInOrderAndAddressThemById() throws {
+        let reply: CameraFields = ["status": "00000", "data": [
+            ["id": 3, "focus": 350, "zoom": 100, "desc": "preset3"],
+            ["id": 1, "focus": -126, "zoom": 510, "digital_zoom": 170, "desc": "preset1"],
+            ["desc": "no id"]
+        ]]
+        // The remote's three slots always appear, so an empty one can be filled from the app.
+        XCTAssertEqual(LensPreset.list(from: reply), [LensPreset(id: 1), LensPreset(id: 2, saved: false), LensPreset(id: 3)])
+        XCTAssertEqual(LensPreset.list(from: ["status": "00000"]).map(\.saved), [false, false, false])
+        XCTAssertEqual(LensPreset.list(from: ["data": [["id": 7]]]).map(\.id), [1, 2, 3, 7])
+        let recall = LensPreset.request(.recall, id: 3)
+        XCTAssertEqual(recall["group"] as? String, "ptz")
+        XCTAssertEqual(recall["opt"] as? String, "control")
+        XCTAssertEqual(recall["opid"] as? Int, 29)
+        XCTAssertEqual((recall["data"] as? CameraFields)?["id"] as? Int, 3)
+        let save = LensPreset.request(.save, id: 2)
+        XCTAssertEqual(save["opid"] as? Int, 26)
+        XCTAssertEqual((save["data"] as? CameraFields)?["id"] as? Int, 2)
+    }
+
     func testZoomModeDistinguishesEnabledCropFromActualMagnification() throws {
         var fields: CameraFields = ["digital_zoom": 100, "digital_zoom_min": 100,
                                     "digital_zoom_max": 200, "digital_zoom_enable": 1]
