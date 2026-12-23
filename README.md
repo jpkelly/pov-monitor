@@ -26,7 +26,7 @@ Use the **Play Last Take** playback icon to the right of Record to open the newe
 
 To share a clip, swipe right on it, touch and hold it, or tap the share icon while it plays, including in **Play Last Take**. To share several clips, tap **Select**, choose clips across any pages, then tap the share icon. The app downloads the clips over Wi-Fi one after another and shows the progress, then opens one share sheet for Save Video, Save to Files or AirDrop. The phone needs enough free space for every clip being shared. Some POVZoom recordings declare a media length that stops short of the clip’s index, so Photos and QuickTime refuse them. The app corrects the downloaded copy and leaves the clip on the card unchanged. A clip the camera didn’t finish writing can still be shared, but other apps may not open it. The app deletes its copy when sharing ends.
 
-**… → About** shows the installed version and remaining days from the app’s embedded signing profile.
+**… → About** shows the installed version, the date it was published, and remaining days from the app’s embedded signing profile.
 
 ## Settings
 

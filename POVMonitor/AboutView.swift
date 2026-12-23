@@ -9,6 +9,12 @@ struct AboutView: View {
               let bytes = try? Data(contentsOf: url) else { return nil }
         return ProfileExpiration.read(bytes)
     }
+    /// The release day from the build settings, shown as that calendar day in every time zone.
+    private static let published: String? = {
+        guard let raw = Bundle.main.object(forInfoDictionaryKey: "POVPublishDate") as? String,
+              let day = try? Date(raw, strategy: .iso8601.year().month().day()) else { return nil }
+        return day.formatted(Date.FormatStyle(date: .abbreviated, time: .omitted, timeZone: .gmt))
+    }()
     var body: some View {
         NavigationStack {
             List {
@@ -32,6 +38,9 @@ struct AboutView: View {
                             let info = Bundle.main.infoDictionary
                             Text("Version \(info?["CFBundleShortVersionString"] as? String ?? "–") (\(info?["CFBundleVersion"] as? String ?? "–"))")
                                 .font(.subheadline).foregroundStyle(.secondary)
+                            if let published = Self.published {
+                                Text("Published \(published)").font(.subheadline).foregroundStyle(.secondary)
+                            }
                         }
                     }
                 }

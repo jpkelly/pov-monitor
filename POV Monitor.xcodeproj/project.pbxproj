@@ -297,6 +297,7 @@
 				);
 				MARKETING_VERSION = 1.8.2;
 				PRODUCT_BUNDLE_IDENTIFIER = "studio.povzoom.POVMonitor.$(DEVELOPMENT_TEAM)";
+				PUBLISH_DATE = "2026-12-23";
 				SDKROOT = iphoneos;
 				SUPPORTS_MACCATALYST = NO;
 				SWIFT_OBJC_BRIDGING_HEADER = "POVMonitor/RTSP-Bridging-Header.h";
@@ -387,6 +388,7 @@
 				);
 				MARKETING_VERSION = 1.8.2;
 				PRODUCT_BUNDLE_IDENTIFIER = studio.povzoom.POVMonitor;
+				PUBLISH_DATE = "2026-12-23";
 				SDKROOT = iphoneos;
 				SUPPORTS_MACCATALYST = NO;
 				SWIFT_OBJC_BRIDGING_HEADER = "POVMonitor/RTSP-Bridging-Header.h";

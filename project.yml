@@ -23,6 +23,8 @@ targets:
         INFOPLIST_FILE: POVMonitor/Info.plist
         MARKETING_VERSION: "1.8.2"
         CURRENT_PROJECT_VERSION: "20"
+        # The day this version was released. Update it together with MARKETING_VERSION.
+        PUBLISH_DATE: "2026-12-23"
         SWIFT_VERSION: "5.0"
         SWIFT_OBJC_BRIDGING_HEADER: POVMonitor/RTSP-Bridging-Header.h
       configs:
